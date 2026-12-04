@@ -245,6 +245,13 @@ extern "C" {
 #define kyber_kem_dec_selftest KYBER_F(kem_dec_selftest)
 #define kyber_kem_enc_selftest KYBER_F(kem_enc_selftest)
 #define kyber_kem_keygen_selftest KYBER_F(kem_keygen_selftest)
+#define kyber_kem_dec_kdf_selftest_fallback                                    \
+	KYBER_F(kem_dec_kdf_selftest_fallback)
+#define kyber_kem_enc_kdf_selftest_fallback                                    \
+	KYBER_F(kem_enc_kdf_selftest_fallback)
+#define kyber_kem_dec_selftest_fallback KYBER_F(kem_dec_selftest_fallback)
+#define kyber_kem_enc_selftest_fallback KYBER_F(kem_enc_selftest_fallback)
+#define kyber_kem_keygen_selftest_fallback KYBER_F(kem_keygen_selftest_fallback)
 #define polyvec_decompress KYBER_F(polyvec_decompress)
 #define polyvec_compress KYBER_F(polyvec_compress)
 #define poly_compress KYBER_F(poly_compress)

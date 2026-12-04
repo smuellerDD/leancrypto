@@ -49,30 +49,29 @@ static int _kyber_kem_enc_kdf_selftest(int (*_lc_kyber_enc_kdf)(
 	LC_SELFTEST_DRNG_CTX_ON_STACK(selftest_rng);
 
 	/* The test vector RNG state served a keygen before enc */
-	lc_rng_generate(selftest_rng, NULL, 0, discard, sizeof(discard));
+	CKINT(lc_rng_generate(selftest_rng, NULL, 0, discard, sizeof(discard)));
 
 	// Encapsulation
-	_lc_kyber_enc_kdf(&ws->ct, ws->key_b.ss, LC_KYBER_SSBYTES,
-			  &kyber_testvectors[0].pk, selftest_rng);
+	CKINT(_lc_kyber_enc_kdf(&ws->ct, ws->key_b.ss, LC_KYBER_SSBYTES,
+				&kyber_testvectors[0].pk, selftest_rng));
 
 	/* Timecop: Selftest does not contain secrets */
 	unpoison(&ws->ct, LC_CRYPTO_CIPHERTEXTBYTES);
 	if (lc_compare_selftest(LC_ALG_STATUS_MLKEM_ENC_KDF, ws->ct.ct,
 				kyber_testvectors[0].ct.ct,
 				LC_CRYPTO_CIPHERTEXTBYTES, "ML-KEM enc KDF CT"))
-		goto out2;
+		goto out;
 
-out:
 	/* Timecop: Selftest does not contain secrets */
 	unpoison(&ws->key_b.ss, LC_KYBER_SSBYTES);
 	lc_compare_selftest(LC_ALG_STATUS_MLKEM_ENC_KDF, ws->key_b.ss,
 			    kyber_testvectors[0].ss.ss, LC_KYBER_SSBYTES,
 			    "ML-KEM enc KDF SS");
 
-out2:
+out:
 	LC_RELEASE_MEM(ws);
 	lc_rng_zero(selftest_rng);
-	return 0;
+	return ret;
 }
 
 void kyber_kem_enc_kdf_selftest(int (*_lc_kyber_enc_kdf)(
@@ -80,24 +79,93 @@ void kyber_kem_enc_kdf_selftest(int (*_lc_kyber_enc_kdf)(
 	const struct lc_kyber_pk *pk, struct lc_rng_ctx *rng_ctx))
 {
 	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_ENC_KDF);
-	_kyber_kem_enc_kdf_selftest(_lc_kyber_enc_kdf);
+	if (_kyber_kem_enc_kdf_selftest(_lc_kyber_enc_kdf) < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLKEM_ENC_KDF);
+	}
 }
 
-void kyber_kem_dec_kdf_selftest(int (*_lc_kyber_dec_kdf)(
+void kyber_kem_enc_kdf_selftest_fallback(
+	int (*_lc_kyber_enc_kdf)(struct lc_kyber_ct *ct, uint8_t *ss,
+				 size_t ss_len, const struct lc_kyber_pk *pk,
+				 struct lc_rng_ctx *rng_ctx),
+	int (*_lc_kyber_enc_kdf_fallback)(struct lc_kyber_ct *ct, uint8_t *ss,
+					  size_t ss_len,
+					  const struct lc_kyber_pk *pk,
+					  struct lc_rng_ctx *rng_ctx))
+{
+	int ret;
+
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_ENC_KDF);
+	CKINT(_kyber_kem_enc_kdf_selftest(_lc_kyber_enc_kdf));
+#ifdef LINUX_KERNEL
+	CKINT(_kyber_kem_enc_kdf_selftest(_lc_kyber_enc_kdf_fallback));
+#else
+	(void)_lc_kyber_enc_kdf_fallback;
+#endif
+
+out:
+	if (ret < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLKEM_ENC_KDF);
+	}
+}
+
+static int _kyber_kem_dec_kdf_selftest(int (*_lc_kyber_dec_kdf)(
 	uint8_t *ss, size_t ss_len, const struct lc_kyber_ct *ct,
 	const struct lc_kyber_sk *sk))
 {
 	struct lc_kyber_ss key_a;
-
-	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_DEC_KDF);
+	int ret;
 
 	// Decapsulation
-	_lc_kyber_dec_kdf(key_a.ss, LC_KYBER_SSBYTES, &kyber_testvectors[0].ct,
-			  &kyber_testvectors[0].sk);
+	CKINT(_lc_kyber_dec_kdf(key_a.ss, LC_KYBER_SSBYTES,
+				&kyber_testvectors[0].ct,
+				&kyber_testvectors[0].sk));
 
 	/* Timecop: Selftest does not contain secrets */
 	unpoison(key_a.ss, LC_KYBER_SSBYTES);
 	lc_compare_selftest(LC_ALG_STATUS_MLKEM_DEC_KDF, key_a.ss,
 			    kyber_testvectors[0].ss.ss, LC_KYBER_SSBYTES,
 			    "ML-KEM dec KDF SS");
+
+out:
+	lc_memset_secure(&key_a, 0, sizeof(key_a));
+	return ret;
+}
+
+void kyber_kem_dec_kdf_selftest(int (*_lc_kyber_dec_kdf)(
+	uint8_t *ss, size_t ss_len, const struct lc_kyber_ct *ct,
+	const struct lc_kyber_sk *sk))
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_DEC_KDF);
+	if (_kyber_kem_dec_kdf_selftest(_lc_kyber_dec_kdf) < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLKEM_DEC_KDF);
+	}
+}
+
+void kyber_kem_dec_kdf_selftest_fallback(
+	int (*_lc_kyber_dec_kdf)(uint8_t *ss, size_t ss_len,
+				 const struct lc_kyber_ct *ct,
+				 const struct lc_kyber_sk *sk),
+	int (*_lc_kyber_dec_kdf_fallback)(uint8_t *ss, size_t ss_len,
+					  const struct lc_kyber_ct *ct,
+					  const struct lc_kyber_sk *sk))
+{
+	int ret;
+
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_DEC_KDF);
+	CKINT(_kyber_kem_dec_kdf_selftest(_lc_kyber_dec_kdf));
+#ifdef LINUX_KERNEL
+	CKINT(_kyber_kem_dec_kdf_selftest(_lc_kyber_dec_kdf_fallback));
+#else
+	(void)_lc_kyber_dec_kdf_fallback;
+#endif
+
+out:
+	if (ret < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLKEM_DEC_KDF);
+	}
 }
