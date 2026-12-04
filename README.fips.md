@@ -68,7 +68,7 @@ Leancrypto provides multiple implementations of one algorithm. Furthermore, it c
 
 ## Integrity Test
 
-The `leancrypto-fips.so` performs an integrity test using SHA3-256 at startup triggered by a constructor. If that check fails, the library aborts.
+The `leancrypto-fips.so` performs an integrity test using SHA3-256 at startup triggered by a constructor. If that check fails, the library does not abort the calling process: it stays loaded in the error state. The library status (`LC_ALG_STATUS_LIB`) is marked as failed, every cryptographic service is refused, and only the status APIs and the self-test rerun APIs (`lc_rerun_selftests`, `lc_fips_integrity_checker`) remain usable. The section boundaries and the computed digest are written to stderr to aid diagnosis.
 
 NOTE: The integrity test is only supported for ELF binaries only so far. To change that, perform the following steps:
 
