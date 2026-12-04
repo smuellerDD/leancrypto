@@ -6,6 +6,7 @@ target
 
 *.cmd
 *.o
+*.o.d
 *.ko
 *.mod
 *.mod.c
