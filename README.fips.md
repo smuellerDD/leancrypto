@@ -20,6 +20,8 @@ The `leancrypto` library always is compiled as a FIPS 140 module. To achieve tha
 
 When a caller wants to request services from the FIPS module, the caller MUST link to `leancrypto-fips`.
 
+The FIPS module requires the self-tests. When leancrypto is configured with `-Denable_selftests=disabled`, `leancrypto-fips` is still built for the test suite, but it is neither installed nor described by a `leancrypto-fips.pc` file, and meson prints a warning. Only `leancrypto` is installed in that configuration.
+
 The compilation provides both libraries to allow developers to choose even at startup time of the consuming application whether the FIPS module version of leancrypto is used. Both are ABI and API-identical.
 
 ## Available Services
