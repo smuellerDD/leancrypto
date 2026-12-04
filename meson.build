@@ -1197,6 +1197,15 @@ endif
 
 fips_integrity_hasher_dep = []
 fips_integrity_hasher_src = []
+
+# Without self-tests the FIPS library would lack the CASTs required by FIPS 140.
+# Keep building it for the in-tree tests, but do not install it or its
+# pkg-config file so that it cannot be shipped as the FIPS module.
+fips_lib_install = get_option('enable_selftests').enabled()
+if not fips_lib_install
+	warning('enable_selftests is disabled: libleancrypto-fips is built for the test suite only and is not installed')
+endif
+
 # Build FIPS 140 library
 if build_shared
 	link_args_fips140 = [ ]
@@ -1259,7 +1268,7 @@ if build_shared
 			link_whole: [ leancrypto_raw_static_lib ],
 			link_args: link_args_fips140,
 			vs_module_defs: vs_module_defs_file,
-			install: true
+			install: fips_lib_install
 			)
 	else
 		leancrypto_both_libs_fips = both_libraries('leancrypto-fips',
@@ -1270,7 +1279,7 @@ if build_shared
 			dependencies: [ leancrypto_link ],
 			link_whole: [ leancrypto_raw_static_lib ],
 			link_args: link_args_fips140,
-			install: true
+			install: fips_lib_install
 			)
 	endif
 
@@ -1362,7 +1371,7 @@ else
 					include_internal_dirs ],
 		dependencies: [ leancrypto_link ],
 		link_whole: [ leancrypto_raw_static_lib ],
-		install: true
+		install: fips_lib_install
 		)
 	leancrypto_lib_fips = leancrypto_static_lib_fips
 endif
@@ -1376,7 +1385,8 @@ if (build_shared and host_machine.system() == 'windows')
 	leancrypto_shared_cargs += [ '-DLC_LINK_SHARED' ]
 endif
 
-if (get_option('efi').disabled() and get_option('freestanding').disabled())
+if (get_option('efi').disabled() and get_option('freestanding').disabled() and
+    fips_lib_install)
 	pkgconfig.generate(leancrypto_lib_fips,
 			extra_cflags: leancrypto_shared_cargs,
 			description: 'PQC-resistant cryptographic library with FIPS-140 compliance')
