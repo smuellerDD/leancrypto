@@ -83,13 +83,25 @@ void kyber_kem_enc_kdf_selftest(int (*_lc_kyber_enc_kdf)(
 	_kyber_kem_enc_kdf_selftest(_lc_kyber_enc_kdf);
 }
 
-void kyber_kem_dec_kdf_selftest(int (*_lc_kyber_dec_kdf)(
+void kyber_kem_enc_kdf_selftest_fallback(
+	int (*_lc_kyber_enc_kdf)(struct lc_kyber_ct *ct, uint8_t *ss,
+				 size_t ss_len, const struct lc_kyber_pk *pk,
+				 struct lc_rng_ctx *rng_ctx),
+	int (*_lc_kyber_enc_kdf_fallback)(struct lc_kyber_ct *ct, uint8_t *ss,
+					  size_t ss_len,
+					  const struct lc_kyber_pk *pk,
+					  struct lc_rng_ctx *rng_ctx))
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_ENC_KDF);
+	_kyber_kem_enc_kdf_selftest(_lc_kyber_enc_kdf);
+	_kyber_kem_enc_kdf_selftest(_lc_kyber_enc_kdf_fallback);
+}
+
+static void _kyber_kem_dec_kdf_selftest(int (*_lc_kyber_dec_kdf)(
 	uint8_t *ss, size_t ss_len, const struct lc_kyber_ct *ct,
 	const struct lc_kyber_sk *sk))
 {
 	struct lc_kyber_ss key_a;
-
-	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_DEC_KDF);
 
 	// Decapsulation
 	_lc_kyber_dec_kdf(key_a.ss, LC_KYBER_SSBYTES, &kyber_testvectors[0].ct,
@@ -100,4 +112,25 @@ void kyber_kem_dec_kdf_selftest(int (*_lc_kyber_dec_kdf)(
 	lc_compare_selftest(LC_ALG_STATUS_MLKEM_DEC_KDF, key_a.ss,
 			    kyber_testvectors[0].ss.ss, LC_KYBER_SSBYTES,
 			    "ML-KEM dec KDF SS");
+}
+
+void kyber_kem_dec_kdf_selftest(int (*_lc_kyber_dec_kdf)(
+	uint8_t *ss, size_t ss_len, const struct lc_kyber_ct *ct,
+	const struct lc_kyber_sk *sk))
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_DEC_KDF);
+	_kyber_kem_dec_kdf_selftest(_lc_kyber_dec_kdf);
+}
+
+void kyber_kem_dec_kdf_selftest_fallback(
+	int (*_lc_kyber_dec_kdf)(uint8_t *ss, size_t ss_len,
+				 const struct lc_kyber_ct *ct,
+				 const struct lc_kyber_sk *sk),
+	int (*_lc_kyber_dec_kdf_fallback)(uint8_t *ss, size_t ss_len,
+					  const struct lc_kyber_ct *ct,
+					  const struct lc_kyber_sk *sk))
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_DEC_KDF);
+	_kyber_kem_dec_kdf_selftest(_lc_kyber_dec_kdf);
+	_kyber_kem_dec_kdf_selftest(_lc_kyber_dec_kdf_fallback);
 }

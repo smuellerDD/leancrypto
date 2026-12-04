@@ -80,6 +80,18 @@ void kyber_kem_keygen_selftest(
 	_kyber_kem_keygen_selftest(_lc_kyber_keypair);
 }
 
+void kyber_kem_keygen_selftest_fallback(
+	int (*_lc_kyber_keypair)(struct lc_kyber_pk *pk, struct lc_kyber_sk *sk,
+				 struct lc_rng_ctx *rng_ctx),
+	int (*_lc_kyber_keypair_fallback)(struct lc_kyber_pk *pk,
+					  struct lc_kyber_sk *sk,
+					  struct lc_rng_ctx *rng_ctx))
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_KEYGEN);
+	_kyber_kem_keygen_selftest(_lc_kyber_keypair);
+	_kyber_kem_keygen_selftest(_lc_kyber_keypair_fallback);
+}
+
 static int _kyber_kem_enc_selftest(int (*_lc_kyber_enc)(
 	struct lc_kyber_ct *ct, struct lc_kyber_ss *ss,
 	const struct lc_kyber_pk *pk, struct lc_rng_ctx *rng_ctx))
@@ -129,14 +141,27 @@ void kyber_kem_enc_selftest(int (*_lc_kyber_enc)(struct lc_kyber_ct *ct,
 	_kyber_kem_enc_selftest(_lc_kyber_enc);
 }
 
-void kyber_kem_dec_selftest(int (*_lc_kyber_dec)(struct lc_kyber_ss *ss,
-						 const struct lc_kyber_ct *ct,
-						 const struct lc_kyber_sk *sk))
+void kyber_kem_enc_selftest_fallback(
+	int (*_lc_kyber_enc)(struct lc_kyber_ct *ct, struct lc_kyber_ss *ss,
+			     const struct lc_kyber_pk *pk,
+			     struct lc_rng_ctx *rng_ctx),
+	int (*_lc_kyber_enc_fallback)(struct lc_kyber_ct *ct,
+				      struct lc_kyber_ss *ss,
+				      const struct lc_kyber_pk *pk,
+				      struct lc_rng_ctx *rng_ctx))
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_ENC);
+	_kyber_kem_enc_selftest(_lc_kyber_enc);
+	_kyber_kem_enc_selftest(_lc_kyber_enc_fallback);
+}
+
+static void
+_kyber_kem_dec_selftest(int (*_lc_kyber_dec)(struct lc_kyber_ss *ss,
+					     const struct lc_kyber_ct *ct,
+					     const struct lc_kyber_sk *sk))
 
 {
 	struct lc_kyber_ss key_a;
-
-	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_DEC);
 
 	// Decapsulation
 	_lc_kyber_dec(&key_a, &kyber_testvectors[0].ct,
@@ -158,4 +183,25 @@ void kyber_kem_dec_selftest(int (*_lc_kyber_dec)(struct lc_kyber_ss *ss,
 	lc_compare_selftest(LC_ALG_STATUS_MLKEM_DEC, key_a.ss,
 			    kyber_testvectors[1].ss.ss, LC_KYBER_SSBYTES,
 			    "ML-KEM dec SS rejection");
+}
+
+void kyber_kem_dec_selftest(int (*_lc_kyber_dec)(struct lc_kyber_ss *ss,
+						 const struct lc_kyber_ct *ct,
+						 const struct lc_kyber_sk *sk))
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_DEC);
+	_kyber_kem_dec_selftest(_lc_kyber_dec);
+}
+
+void kyber_kem_dec_selftest_fallback(
+	int (*_lc_kyber_dec)(struct lc_kyber_ss *ss,
+			     const struct lc_kyber_ct *ct,
+			     const struct lc_kyber_sk *sk),
+	int (*_lc_kyber_dec_fallback)(struct lc_kyber_ss *ss,
+				      const struct lc_kyber_ct *ct,
+				      const struct lc_kyber_sk *sk))
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLKEM_DEC);
+	_kyber_kem_dec_selftest(_lc_kyber_dec);
+	_kyber_kem_dec_selftest(_lc_kyber_dec_fallback);
 }

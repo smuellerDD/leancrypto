@@ -164,6 +164,9 @@ extern "C" {
 #define dilithium_keypair_tester DILITHIUM_F(keypair_tester)
 #define dilithium_siggen_tester DILITHIUM_F(siggen_tester)
 #define dilithium_sigver_tester DILITHIUM_F(sigver_tester)
+#define dilithium_keypair_tester_fallback DILITHIUM_F(keypair_tester_fallback)
+#define dilithium_siggen_tester_fallback DILITHIUM_F(siggen_tester_fallback)
+#define dilithium_sigver_tester_fallback DILITHIUM_F(sigver_tester_fallback)
 
 #define poly_uniform_eta DILITHIUM_F(poly_uniform_eta)
 #define polyeta_pack DILITHIUM_F(polyeta_pack)
