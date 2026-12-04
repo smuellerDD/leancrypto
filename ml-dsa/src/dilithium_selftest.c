@@ -20,6 +20,7 @@
 #include "compare.h"
 #include "dilithium_selftest.h"
 #include "fips_mode.h"
+#include "ret_checkers.h"
 #include "selftest_rng.h"
 #include "small_stack_support.h"
 
@@ -47,10 +48,11 @@ static int _dilithium_keypair_tester(int (*_lc_dilithium_keypair_from_seed)(
 	};
 	const struct dilithium_rejection_testvector *tc =
 		&dilithium_rejection_testvectors[0];
+	int ret;
 	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
 
-	_lc_dilithium_keypair_from_seed(&ws->pk, &ws->sk, tc->seed,
-					sizeof(tc->seed));
+	CKINT(_lc_dilithium_keypair_from_seed(&ws->pk, &ws->sk, tc->seed,
+					      sizeof(tc->seed)));
 
 	/*
 	 * IG 10.3.A: it is not required to validate pk as it is part of sk.
@@ -64,8 +66,9 @@ static int _dilithium_keypair_tester(int (*_lc_dilithium_keypair_from_seed)(
 	lc_compare_selftest(LC_ALG_STATUS_MLDSA_KEYGEN, ws->sk.sk, tc->sk,
 			    LC_DILITHIUM_SECRETKEYBYTES, "ML-DSA keygen SK");
 
+out:
 	LC_RELEASE_MEM(ws);
-	return 0;
+	return ret;
 }
 
 void dilithium_keypair_tester(int (*_lc_dilithium_keypair_from_seed)(
@@ -73,7 +76,37 @@ void dilithium_keypair_tester(int (*_lc_dilithium_keypair_from_seed)(
 	const uint8_t *seed, size_t seedlen))
 {
 	LC_SELFTEST_RUN(LC_ALG_STATUS_MLDSA_KEYGEN);
-	_dilithium_keypair_tester(_lc_dilithium_keypair_from_seed);
+	if (_dilithium_keypair_tester(_lc_dilithium_keypair_from_seed) < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLDSA_KEYGEN);
+	}
+}
+
+void dilithium_keypair_tester_fallback(
+	int (*_lc_dilithium_keypair_from_seed)(struct lc_dilithium_pk *pk,
+					       struct lc_dilithium_sk *sk,
+					       const uint8_t *seed,
+					       size_t seedlen),
+	int (*_lc_dilithium_keypair_from_seed_fallback)(
+		struct lc_dilithium_pk *pk, struct lc_dilithium_sk *sk,
+		const uint8_t *seed, size_t seedlen))
+{
+	int ret;
+
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLDSA_KEYGEN);
+	CKINT(_dilithium_keypair_tester(_lc_dilithium_keypair_from_seed));
+#ifdef LINUX_KERNEL
+	CKINT(_dilithium_keypair_tester(
+		_lc_dilithium_keypair_from_seed_fallback));
+#else
+	(void)_lc_dilithium_keypair_from_seed_fallback;
+#endif
+
+out:
+	if (ret < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLDSA_KEYGEN);
+	}
 }
 
 static int _dilithium_siggen_tester(int (*_lc_dilithium_sign)(
@@ -87,16 +120,18 @@ static int _dilithium_siggen_tester(int (*_lc_dilithium_sign)(
 	LC_DILITHIUM_CTX_ON_STACK(ctx);
 	const struct dilithium_rejection_testvector *tc =
 		&dilithium_rejection_testvectors[0];
+	int ret;
 	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
 
-	_lc_dilithium_sign(&ws->sig, ctx, tc->msg, sizeof(tc->msg),
-			   (struct lc_dilithium_sk *)tc->sk, NULL);
+	CKINT(_lc_dilithium_sign(&ws->sig, ctx, tc->msg, sizeof(tc->msg),
+				 (struct lc_dilithium_sk *)tc->sk, NULL));
 	lc_compare_selftest(LC_ALG_STATUS_MLDSA_SIGGEN, ws->sig.sig, tc->sig,
 			    LC_DILITHIUM_CRYPTO_BYTES, "ML-DSA siggen");
 
+out:
 	LC_RELEASE_MEM(ws);
 	lc_dilithium_ctx_zero(ctx);
-	return 0;
+	return ret;
 }
 
 void dilithium_siggen_tester(int (*_lc_dilithium_sign)(
@@ -105,26 +140,96 @@ void dilithium_siggen_tester(int (*_lc_dilithium_sign)(
 	struct lc_rng_ctx *rng_ctx))
 {
 	LC_SELFTEST_RUN(LC_ALG_STATUS_MLDSA_SIGGEN);
-	_dilithium_siggen_tester(_lc_dilithium_sign);
+	if (_dilithium_siggen_tester(_lc_dilithium_sign) < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLDSA_SIGGEN);
+	}
+}
+
+void dilithium_siggen_tester_fallback(
+	int (*_lc_dilithium_sign)(struct lc_dilithium_sig *sig,
+				  struct lc_dilithium_ctx *ctx,
+				  const uint8_t *m, size_t mlen,
+				  const struct lc_dilithium_sk *sk,
+				  struct lc_rng_ctx *rng_ctx),
+	int (*_lc_dilithium_sign_fallback)(struct lc_dilithium_sig *sig,
+					   struct lc_dilithium_ctx *ctx,
+					   const uint8_t *m, size_t mlen,
+					   const struct lc_dilithium_sk *sk,
+					   struct lc_rng_ctx *rng_ctx))
+{
+	int ret;
+
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLDSA_SIGGEN);
+	CKINT(_dilithium_siggen_tester(_lc_dilithium_sign));
+#ifdef LINUX_KERNEL
+	CKINT(_dilithium_siggen_tester(_lc_dilithium_sign_fallback));
+#else
+	(void)_lc_dilithium_sign_fallback;
+#endif
+
+out:
+	if (ret < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLDSA_SIGGEN);
+	}
+}
+
+static int _dilithium_sigver_tester(int (*_lc_dilithium_verify)(
+	const struct lc_dilithium_sig *sig, struct lc_dilithium_ctx *ctx,
+	const uint8_t *m, size_t mlen, const struct lc_dilithium_pk *pk))
+{
+	int ret, exp = 0;
+	LC_DILITHIUM_CTX_ON_STACK(ctx);
+	const struct dilithium_rejection_testvector *tc =
+		&dilithium_rejection_testvectors[0];
+
+	CKINT(_lc_dilithium_verify((struct lc_dilithium_sig *)tc->sig, ctx,
+				   tc->msg, sizeof(tc->msg),
+				   (struct lc_dilithium_pk *)tc->pk));
+
+	lc_compare_selftest(LC_ALG_STATUS_MLDSA_SIGVER, (uint8_t *)&ret,
+			    (uint8_t *)&exp, sizeof(ret), "ML-DSA sigver");
+
+out:
+	lc_dilithium_ctx_zero(ctx);
+	return ret;
 }
 
 void dilithium_sigver_tester(int (*_lc_dilithium_verify)(
 	const struct lc_dilithium_sig *sig, struct lc_dilithium_ctx *ctx,
 	const uint8_t *m, size_t mlen, const struct lc_dilithium_pk *pk))
 {
-	int ret, exp;
-	LC_DILITHIUM_CTX_ON_STACK(ctx);
-	const struct dilithium_rejection_testvector *tc =
-		&dilithium_rejection_testvectors[0];
+	LC_SELFTEST_RUN(LC_ALG_STATUS_MLDSA_SIGVER);
+	if (_dilithium_sigver_tester(_lc_dilithium_verify) < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLDSA_SIGVER);
+	}
+}
+
+void dilithium_sigver_tester_fallback(
+	int (*_lc_dilithium_verify)(const struct lc_dilithium_sig *sig,
+				    struct lc_dilithium_ctx *ctx,
+				    const uint8_t *m, size_t mlen,
+				    const struct lc_dilithium_pk *pk),
+	int (*_lc_dilithium_verify_fallback)(const struct lc_dilithium_sig *sig,
+					     struct lc_dilithium_ctx *ctx,
+					     const uint8_t *m, size_t mlen,
+					     const struct lc_dilithium_pk *pk))
+{
+	int ret;
 
 	LC_SELFTEST_RUN(LC_ALG_STATUS_MLDSA_SIGVER);
+	CKINT(_dilithium_sigver_tester(_lc_dilithium_verify));
+#ifdef LINUX_KERNEL
+	CKINT(_dilithium_sigver_tester(_lc_dilithium_verify_fallback));
+#else
+	(void)_lc_dilithium_verify_fallback;
+#endif
 
-	exp = 0;
-	ret = _lc_dilithium_verify((struct lc_dilithium_sig *)tc->sig, ctx,
-				   tc->msg, sizeof(tc->msg),
-				   (struct lc_dilithium_pk *)tc->pk);
-	lc_dilithium_ctx_zero(ctx);
-
-	lc_compare_selftest(LC_ALG_STATUS_MLDSA_SIGVER, (uint8_t *)&ret,
-			    (uint8_t *)&exp, sizeof(ret), "ML-DSA sigver");
+out:
+	if (ret < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_MLDSA_SIGVER);
+	}
 }

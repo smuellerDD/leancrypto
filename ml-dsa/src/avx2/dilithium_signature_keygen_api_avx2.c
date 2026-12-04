@@ -30,7 +30,9 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_keypair_from_seed,
 		      const uint8_t *seed, size_t seedlen)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		dilithium_keypair_tester(lc_dilithium_keypair_from_seed_avx2);
+		dilithium_keypair_tester_fallback(
+			lc_dilithium_keypair_from_seed_avx2,
+			lc_dilithium_keypair_from_seed_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLDSA_KEYGEN);
 
 		return lc_dilithium_keypair_from_seed_avx2(pk, sk, seed,
@@ -47,7 +49,9 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_keypair, struct lc_dilithium_pk *pk,
 		      struct lc_dilithium_sk *sk, struct lc_rng_ctx *rng_ctx)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		dilithium_keypair_tester(lc_dilithium_keypair_from_seed_avx2);
+		dilithium_keypair_tester_fallback(
+			lc_dilithium_keypair_from_seed_avx2,
+			lc_dilithium_keypair_from_seed_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLDSA_KEYGEN);
 
 		return lc_dilithium_keypair_avx2(pk, sk, rng_ctx);
@@ -63,7 +67,9 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_pk_from_sk, struct lc_dilithium_pk *pk,
 		      const struct lc_dilithium_sk *sk)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		dilithium_keypair_tester(lc_dilithium_keypair_from_seed_avx2);
+		dilithium_keypair_tester_fallback(
+			lc_dilithium_keypair_from_seed_avx2,
+			lc_dilithium_keypair_from_seed_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLDSA_KEYGEN);
 
 		return lc_dilithium_pk_from_sk_avx2(pk, sk);

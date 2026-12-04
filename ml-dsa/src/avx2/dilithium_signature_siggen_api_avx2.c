@@ -31,7 +31,8 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_sign, struct lc_dilithium_sig *sig,
 		      struct lc_rng_ctx *rng_ctx)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		dilithium_siggen_tester(lc_dilithium_sign_ctx_avx2);
+		dilithium_siggen_tester_fallback(lc_dilithium_sign_ctx_avx2,
+						 lc_dilithium_sign_ctx_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLDSA_SIGGEN);
 
 		return lc_dilithium_sign_avx2(sig, m, mlen, sk, rng_ctx);
@@ -49,7 +50,8 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_sign_ctx, struct lc_dilithium_sig *sig,
 		      struct lc_rng_ctx *rng_ctx)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		dilithium_siggen_tester(lc_dilithium_sign_ctx_avx2);
+		dilithium_siggen_tester_fallback(lc_dilithium_sign_ctx_avx2,
+						 lc_dilithium_sign_ctx_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLDSA_SIGGEN);
 
 		return lc_dilithium_sign_ctx_avx2(sig, ctx, m, mlen, sk,
@@ -66,7 +68,8 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_sign_init, struct lc_dilithium_ctx *ctx,
 		      const struct lc_dilithium_sk *sk)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		dilithium_siggen_tester(lc_dilithium_sign_ctx_avx2);
+		dilithium_siggen_tester_fallback(lc_dilithium_sign_ctx_avx2,
+						 lc_dilithium_sign_ctx_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLDSA_SIGGEN);
 
 		return lc_dilithium_sign_init_avx2(ctx, sk);

@@ -45,6 +45,53 @@ void kyber_kem_dec_kdf_selftest(int (*_lc_kyber_kdf_dec)(
 	uint8_t *ss, size_t ss_len, const struct lc_kyber_ct *ct,
 	const struct lc_kyber_sk *sk));
 
+/*
+ * All implementations of ML-KEM share one self-test status flag. A dispatcher
+ * that may fall back from an accelerated implementation to another one (for
+ * example when SIMD is not usable in the calling context) must test both with
+ * the _fallback variants, so that the fallback never runs untested.
+ *
+ * The fallback is only tested in the Linux kernel where may_use_simd() can
+ * change the selected implementation at runtime. In user space, the selection
+ * only changes on explicit request by the caller via lc_cpu_feature_*.
+ */
+void kyber_kem_keygen_selftest_fallback(
+	int (*_lc_kyber_keypair)(struct lc_kyber_pk *pk, struct lc_kyber_sk *sk,
+				 struct lc_rng_ctx *rng_ctx),
+	int (*_lc_kyber_keypair_fallback)(struct lc_kyber_pk *pk,
+					  struct lc_kyber_sk *sk,
+					  struct lc_rng_ctx *rng_ctx));
+void kyber_kem_enc_selftest_fallback(
+	int (*_lc_kyber_enc)(struct lc_kyber_ct *ct, struct lc_kyber_ss *ss,
+			     const struct lc_kyber_pk *pk,
+			     struct lc_rng_ctx *rng_ctx),
+	int (*_lc_kyber_enc_fallback)(struct lc_kyber_ct *ct,
+				      struct lc_kyber_ss *ss,
+				      const struct lc_kyber_pk *pk,
+				      struct lc_rng_ctx *rng_ctx));
+void kyber_kem_enc_kdf_selftest_fallback(
+	int (*_lc_kyber_enc_kdf)(struct lc_kyber_ct *ct, uint8_t *ss,
+				 size_t ss_len, const struct lc_kyber_pk *pk,
+				 struct lc_rng_ctx *rng_ctx),
+	int (*_lc_kyber_enc_kdf_fallback)(struct lc_kyber_ct *ct, uint8_t *ss,
+					  size_t ss_len,
+					  const struct lc_kyber_pk *pk,
+					  struct lc_rng_ctx *rng_ctx));
+void kyber_kem_dec_selftest_fallback(
+	int (*_lc_kyber_dec)(struct lc_kyber_ss *ss,
+			     const struct lc_kyber_ct *ct,
+			     const struct lc_kyber_sk *sk),
+	int (*_lc_kyber_dec_fallback)(struct lc_kyber_ss *ss,
+				      const struct lc_kyber_ct *ct,
+				      const struct lc_kyber_sk *sk));
+void kyber_kem_dec_kdf_selftest_fallback(
+	int (*_lc_kyber_dec_kdf)(uint8_t *ss, size_t ss_len,
+				 const struct lc_kyber_ct *ct,
+				 const struct lc_kyber_sk *sk),
+	int (*_lc_kyber_dec_kdf_fallback)(uint8_t *ss, size_t ss_len,
+					  const struct lc_kyber_ct *ct,
+					  const struct lc_kyber_sk *sk));
+
 #ifdef __cplusplus
 }
 #endif

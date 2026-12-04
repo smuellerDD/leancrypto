@@ -32,7 +32,8 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_keypair_from_seed, struct lc_kyber_pk *pk,
 		      size_t seedlen)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		kyber_kem_keygen_selftest(lc_kyber_keypair_avx);
+		kyber_kem_keygen_selftest_fallback(lc_kyber_keypair_avx,
+						   lc_kyber_keypair_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLKEM_KEYGEN);
 
 		return lc_kyber_keypair_from_seed_avx(pk, sk, seed, seedlen);
@@ -48,7 +49,8 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_keypair, struct lc_kyber_pk *pk,
 		      struct lc_kyber_sk *sk, struct lc_rng_ctx *rng_ctx)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		kyber_kem_keygen_selftest(lc_kyber_keypair_avx);
+		kyber_kem_keygen_selftest_fallback(lc_kyber_keypair_avx,
+						   lc_kyber_keypair_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLKEM_KEYGEN);
 
 		return lc_kyber_keypair_avx(pk, sk, rng_ctx);
@@ -72,7 +74,8 @@ int lc_kyber_enc_internal(struct lc_kyber_ct *ct, struct lc_kyber_ss *ss,
 			  struct lc_rng_ctx *rng_ctx)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		kyber_kem_enc_selftest(lc_kyber_enc_avx);
+		kyber_kem_enc_selftest_fallback(lc_kyber_enc_avx,
+						lc_kyber_enc_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLKEM_ENC);
 
 		return lc_kyber_enc_avx(ct, ss, pk, rng_ctx);
@@ -95,7 +98,8 @@ int lc_kyber_enc_kdf_internal(struct lc_kyber_ct *ct, uint8_t *ss,
 			      struct lc_rng_ctx *rng_ctx)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		kyber_kem_enc_kdf_selftest(lc_kyber_enc_kdf_avx);
+		kyber_kem_enc_kdf_selftest_fallback(lc_kyber_enc_kdf_avx,
+						    lc_kyber_enc_kdf_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLKEM_ENC_KDF);
 
 		return lc_kyber_enc_kdf_avx(ct, ss, ss_len, pk, rng_ctx);
@@ -118,7 +122,8 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_dec, struct lc_kyber_ss *ss,
 		      const struct lc_kyber_sk *sk)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		kyber_kem_dec_selftest(lc_kyber_dec_avx);
+		kyber_kem_dec_selftest_fallback(lc_kyber_dec_avx,
+						lc_kyber_dec_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLKEM_DEC);
 
 		return lc_kyber_dec_avx(ss, ct, sk);
@@ -135,7 +140,8 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_dec_kdf, uint8_t *ss, size_t ss_len,
 		      const struct lc_kyber_sk *sk)
 {
 	if (lc_cpu_feature_available() & LC_CPU_FEATURE_INTEL_AVX2) {
-		kyber_kem_dec_kdf_selftest(lc_kyber_dec_kdf_avx);
+		kyber_kem_dec_kdf_selftest_fallback(lc_kyber_dec_kdf_avx,
+						    lc_kyber_dec_kdf_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_MLKEM_DEC_KDF);
 
 		return lc_kyber_dec_kdf_avx(ss, ss_len, ct, sk);
