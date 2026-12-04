@@ -38,16 +38,14 @@ void fips140_mode_enable(void);
 
 int fips140_min_keysize(size_t keylen);
 
+/*
+ * Pair-wise consistency test: a single failure enters the error state of the
+ * key generation (FIPS 140-3 conditional self-test). The test is not retried.
+ */
 #define FIPS140_PCT_LOOP(func, algo)                                           \
 	if (fips140_mode_enabled()) {                                          \
-		unsigned int __i;                                              \
-		int __ret;                                                     \
-                                                                               \
-		for (__i = 0; __i < 5; __i++) {                                \
-			__ret = func;                                          \
-			if (!__ret)                                            \
-				return __ret;                                  \
-		}                                                              \
+		if (!(func))                                                   \
+			return 0;                                              \
 		alg_status_set_result(lc_alg_status_result_failed, algo);      \
 		return -EOPNOTSUPP;                                            \
 	}
