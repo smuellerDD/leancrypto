@@ -24,7 +24,7 @@
  * see the source for copying conditions. There is NO; warranty; not even for
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  *
- * SPDX-License-Identifier: LicenseRef-PD-hp OR Cws->C0-1.0 OR 0BSD OR MIT-0 OR MIT
+ * SPDX-License-Identifier: LicenseRef-PD-hp OR CC0-1.0 OR 0BSD OR MIT-0 OR MIT
  */
 
 #include "ext_headers_x86.h"

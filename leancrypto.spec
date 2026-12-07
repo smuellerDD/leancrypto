@@ -8,7 +8,7 @@ Name:           leancrypto
 Version:        1.9.2
 Release:        1.1
 Summary:        Cryptographic library with stack-only support and PQC-safe algorithms
-License:        GPL-2.0 OR BSD-2-Clause
+License:        GPL-2.0 OR BSD-3-Clause
 URL:            https://www.leancrypto.org
 Source0:        https://www.leancrypto.org/%{name}/releases/%{name}-%{version}/%{name}-%{version}.tar.xz
 #Source1:        https://www.leancrypto.org/%{name}/releases/%{name}-%{version}/%{name}-%{version}.tar.xz.asc

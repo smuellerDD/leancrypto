@@ -58,6 +58,7 @@ code is:
 
 For
 aead/src/asm/ARMv8/gcm_neon.S,
+aead/src/asm/ARMv8/gfmul_neon.S,
 hash/src/asm/AVX2/KeccakP-1600-AVX2.S,
 hash/src/asm/AVX512/KeccakP-1600-AVX512.S,
 hash/src/asm/ARMv8A/KeccakP-1600-armv8a-ce.S,
@@ -173,14 +174,21 @@ The following files are licensed under the Creative Commons Legal Code CC0 1.0
 Universal license. The original files are obtained from
 https://github.com/PQClean/PQClean
 
-hash/src/asm/ARMv8_2x/keccakx2_armce.S
 hash/src/shake_2x_armv8.c
-signature/src/armv8/NTT_params.h
-signature/src/armv8/dilithium_intt_armv8.S
-signature/src/armv8/dilithium_ntt_armv8.S
-signature/src/armv8/dilithium_poly_armv8.S
-signature/src/armv8/macros.inc
-signature/src/armv8/macros_common.inc
+ml-dsa/src/armv8/NTT_params.h
+ml-dsa/src/armv8/dilithium_intt_armv8.S
+ml-dsa/src/armv8/dilithium_ntt_armv8.S
+ml-dsa/src/armv8/dilithium_poly_armv8.S
+ml-dsa/src/armv8/macros.inc
+ml-dsa/src/armv8/macros_common.inc
+
+The following files are licensed under the MIT-License:
+
+hash/src/asm/ARMv8_2x/keccakx2_armce.S
+
+The Following files are licensed under the Apache 2.0 or Public Domain licenses:
+
+hash/api/shake_2x_armv8.h
 
 ================================================================================
 
@@ -188,13 +196,13 @@ The following files are licensed under the Creative Commons Legal Code CC0 1.0
 Universal license. The original files are obtained from
 https://github.com/dilithium-coretexm/dilithium-cortexm.git
 
-kem/src/armv7/kyber_fastinvntt_armv7.S
-kem/src/armv7/kyber_fastntt_armv7.S
-kem/src/armv7/kyber_poly_armv7.S
-signature/src/armv7/dilithium_ntt_armv7.S
-signature/src/armv7/dilithium_poly_armv7.S
-signature/src/armv7/dilithium_pointwise_smull_armv7.S
-signature/src/armv7/dilithium_ntt_consts.h
+ml-kem/src/armv7/kyber_fastinvntt_armv7.S
+ml-kem/src/armv7/kyber_fastntt_armv7.S
+ml-kem/src/armv7/kyber_poly_armv7.S
+ml-dsa/src/armv7/dilithium_ntt_armv7.S
+ml-dsa/src/armv7/dilithium_poly_armv7.S
+ml-dsa/src/armv7/dilithium_pointwise_smull_armv7.S
+ml-dsa/src/armv7/dilithium_ntt_consts.h
 
 ================================================================================
 
@@ -277,41 +285,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
 
-The following file is licensed under the following license. The original file
-is obtained from https://github.com/peterferrie/aes
-
-sym/src/aes_no_sbox.c
-
-  Copyright © 2015 Odzhan, Peter Ferrie. All Rights Reserved.
-
-  Redistribution and use in source and binary forms, with or without
-  modification, are permitted provided that the following conditions are
-  met:
-
-  1. Redistributions of source code must retain the above copyright
-  notice, this list of conditions and the following disclaimer.
-
-  2. Redistributions in binary form must reproduce the above copyright
-  notice, this list of conditions and the following disclaimer in the
-  documentation and/or other materials provided with the distribution.
-
-  3. The name of the author may not be used to endorse or promote products
-  derived from this software without specific prior written permission.
-
-  THIS SOFTWARE IS PROVIDED BY AUTHORS "AS IS" AND ANY EXPRESS OR
-  IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-  WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-  DISCLAIMED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT,
-  INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-  (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-  SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
-  HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
-  STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
-  ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-  POSSIBILITY OF SUCH DAMAGE.
-
-================================================================================
-
 The BIKE KEM code is derived in parts from the code distribution provided with
 https://github.com/awslabs/bike-kem. The license for the original code is:
 
@@ -379,7 +352,6 @@ asn1/src/pkcs7_parser.c
 asn1/src/pkcs7_trust.c
 asn1/src/pkcs7_verify.c
 asn1/src/x509_cert_parser.c
-asn1/src/x509_parser.h
 asn1/src/x509_public_key.c
 
 
@@ -473,7 +445,7 @@ available (e.g. the EFI environment).
 This affects the following files:
 
 internal/api/errno_private.h
-internal/api/errno_private_base.h
+internal/api/errno_private-base.h
 
 ================================================================================
 
@@ -567,7 +539,7 @@ The Poly1305 implementation is in parts from
 https://github.com/floodyberry/poly1305-donna marked as "PUBLIC DOMAIN"
 
 This affects the following files:
-hash/api/poly1305.h
+hash/api/poly1305_internal.h
 hash/src/poly1305-32.h
 hash/src/poly1305-64.h
 hash/src/poly1305.c
@@ -639,3 +611,9 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
 SPDX-License-Identifier: LicenseRef-PD-hp OR CC0-1.0 OR 0BSD OR MIT-0 OR MIT
 
+================================================================================
+
+The following file is licensed under the BSD 2-clause license,
+Copyright (c) 2023, Christoph Müllner <christoph.muellner@vrull.eu>:
+
+aead/src/asm/riscv/gfmul_riscv.S
