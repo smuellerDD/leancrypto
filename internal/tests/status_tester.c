@@ -22,9 +22,79 @@
 #include "test_helper_common.h"
 #include "visibility.h"
 
+#define LC_STATUS_TESTER_BUF_SIZE 8192
+
+/*
+ * lc_status must never return truncated output as success: every buffer that
+ * is too small must be reported with -EOVERFLOW and still be terminated, and
+ * a buffer that is just large enough must hold the complete output.
+ */
+static int status_tester_buffer_size(void)
+{
+	struct workspace {
+		char full[LC_STATUS_TESTER_BUF_SIZE];
+		char small[LC_STATUS_TESTER_BUF_SIZE];
+	};
+	size_t len, i;
+	int ret = 0, rc;
+	LC_DECLARE_MEM(ws, struct workspace, 8);
+
+	rc = lc_status(ws->full, 0);
+	if (rc != -EINVAL) {
+		printf("lc_status with zero length buffer returned %d\n", rc);
+		ret = 1;
+	}
+
+	rc = lc_status(ws->full, sizeof(ws->full));
+	if (rc) {
+		printf("lc_status failed: %d\n", rc);
+		ret = 1;
+		goto out;
+	}
+
+	len = strlen(ws->full);
+	if (len < 2 || strcmp(ws->full + len - 2, "}\n")) {
+		printf("lc_status output is incomplete\n");
+		ret = 1;
+		goto out;
+	}
+
+	for (i = 1; i <= len; i++) {
+		memset(ws->small, 0xff, sizeof(ws->small));
+		rc = lc_status(ws->small, i);
+		if (rc != -EOVERFLOW) {
+			printf("lc_status with buffer length %zu of %zu required returned %d instead of -EOVERFLOW\n",
+			       i, len + 1, rc);
+			ret = 1;
+		}
+		if (ws->small[i - 1] != '\0' || ws->small[i] != (char)0xff) {
+			printf("lc_status with buffer length %zu: output not terminated within the buffer\n",
+			       i);
+			ret = 1;
+		}
+		if (ret)
+			goto out;
+	}
+
+	rc = lc_status(ws->small, len + 1);
+	if (rc || strcmp(ws->small, ws->full)) {
+		printf("lc_status with buffer length %zu returned %d or different output\n",
+		       len + 1, rc);
+		ret = 1;
+	}
+
+out:
+	LC_RELEASE_MEM(ws);
+	return ret;
+}
+
 static int status_tester(void)
 {
-	return test_print_status();
+	int ret = test_print_status();
+
+	ret += status_tester_buffer_size();
+
+	return ret;
 }
 
 LC_TEST_FUNC(int, main, int argc, char *argv[])

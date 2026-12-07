@@ -30,6 +30,7 @@
 #include "ext_headers_internal.h"
 #include "fips_mode.h"
 #include "helper.h"
+#include "lc_memory_support.h"
 #include "lc_status.h"
 #include "ret_checkers.h"
 #include "seeded_rng.h"
@@ -54,7 +55,6 @@
 #include "sha512_riscv.h"
 #include "sha512_riscv_zbb.h"
 #include "sha512_shani.h"
-#include "small_stack_support.h"
 #include "status_algorithms.h"
 #include "visibility.h"
 
@@ -150,37 +150,50 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 #pragma GCC diagnostic ignored "-Wembedded-directive"
 #endif
 
-#define LC_STATUS_ALG_SIZE 1000
-	struct workspace {
-		char status_pass[LC_STATUS_ALG_SIZE];
-		char status_error[LC_STATUS_ALG_SIZE];
-		char status_untested[LC_STATUS_ALG_SIZE];
-	};
-	size_t len, status_pass_len = LC_STATUS_ALG_SIZE,
-		    status_error_len = LC_STATUS_ALG_SIZE,
-		    status_untested_len = LC_STATUS_ALG_SIZE;
-	LC_DECLARE_MEM(ws, struct workspace, 8);
-	int ret = 0;
+	char *status_pass = NULL, *status_error, *status_untested;
+	size_t len, alg_size = alg_status_print_size();
+	int ret = 0, printed;
 
 	/*
 	 * Prevent strlen on an empty buffer which reads caller memory till
 	 * finding NULL.
 	 */
-	CKRET(!outlen, -EINVAL);
+	if (!outbuf || !outlen)
+		return -EINVAL;
+	outbuf[0] = '\0';
 
-	snprintf(outbuf, outlen, "{\n  \"version\": \"leancrypto %u.%u.%u\",\n",
-		 MAJVERSION, MINVERSION, PATCHLEVEL);
+	/*
+	 * Each list must be able to hold all algorithms as in the worst case
+	 * all of them are in the same state.
+	 */
+	CKINT(lc_alloc_aligned((void **)&status_pass, sizeof(uint64_t),
+			       3 * alg_size));
+	status_error = status_pass + alg_size;
+	status_untested = status_error + alg_size;
+	/* A list without entries is not written by alg_status_print */
+	status_pass[0] = '\0';
+	status_error[0] = '\0';
+	status_untested[0] = '\0';
 
-	alg_status_print((uint64_t)-1, ws->status_pass, status_pass_len,
-			 ws->status_untested, status_untested_len,
-			 ws->status_error, status_error_len);
+	printed = snprintf(outbuf, outlen,
+			   "{\n  \"version\": \"leancrypto %u.%u.%u\",\n",
+			   MAJVERSION, MINVERSION, PATCHLEVEL);
+	if (printed < 0 || (size_t)printed >= outlen)
+		ret = -EOVERFLOW;
+
+	if (alg_status_print((uint64_t)-1, status_pass, alg_size,
+			     status_untested, alg_size, status_error,
+			     alg_size))
+		ret = -EOVERFLOW;
 
 	len = strlen(outbuf);
-	snprintf(outbuf + len, outlen - len,
-		 "  \"selfTestPassed\": [ %s ],\n"
-		 "  \"selfTestNotExecuted\": [ %s ],\n"
-		 "  \"selfTestFailed\": [ %s ],\n",
-		 ws->status_pass, ws->status_untested, ws->status_error);
+	printed = snprintf(outbuf + len, outlen - len,
+			   "  \"selfTestPassed\": [ %s ],\n"
+			   "  \"selfTestNotExecuted\": [ %s ],\n"
+			   "  \"selfTestFailed\": [ %s ],\n",
+			   status_pass, status_untested, status_error);
+	if (printed < 0 || (size_t)printed >= outlen - len)
+		ret = -EOVERFLOW;
 
 	len = strlen(outbuf);
 	lc_seeded_rng_status(outbuf + len, outlen - len);
@@ -188,7 +201,11 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 	/* Keep len below outlen so that outlen - len cannot wrap */
 	outbuf[outlen - 1] = '\0';
 	len = strlen(outbuf);
-	snprintf(
+	/*
+	 * This always prints data. Thus, it also detects when an earlier part
+	 * of the output, such as the entropy source, filled the buffer.
+	 */
+	printed = snprintf(
 		outbuf + len, outlen - len,
 		"  \"seededRNGInstances\": %u,\n"
 		"  \"FIPS140Mode\": %s,\n"
@@ -405,12 +422,14 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 		,
 		"\"C\"",
 		pclmulqdq, pmull, riscv64_rvv_zbb);
+	if (printed < 0 || (size_t)printed >= outlen - len)
+		ret = -EOVERFLOW;
 
 #ifdef __clang__
 #pragma GCC diagnostic pop
 #endif
 
 out:
-	LC_RELEASE_MEM(ws);
+	lc_free(status_pass);
 	return ret;
 }
