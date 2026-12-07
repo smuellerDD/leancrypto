@@ -18,38 +18,53 @@
  * DAMAGE.
  */
 
+#include <linux/mm.h>
 #include <linux/module.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
+#include <linux/slab.h>
 
 #include "lc_status.h"
 #include "leancrypto_kernel.h"
-#include "ret_checkers.h"
 
 #define LC_PROC_STATUS_FILENAME "leancrypto"
 
+/*
+ * Initial and maximum size of the status buffer: lc_status() reports
+ * -EOVERFLOW instead of truncating the output, so the buffer is enlarged until
+ * the complete status fits.
+ */
+#define LC_PROC_STATUS_BUF_SIZE 4096
+#define LC_PROC_STATUS_BUF_SIZE_MAX (64 * 1024)
+
 static int lc_proc_status_show(struct seq_file *m, void *v)
 {
-#define LC_PROC_STATUS_BUF_SIZE 2000
+	size_t size;
 	char *buf;
-	int ret;
+	int ret = -EOVERFLOW;
 
-	buf = kzalloc(LC_PROC_STATUS_BUF_SIZE, GFP_KERNEL);
-	if (!buf)
-		return PTR_ERR(buf);
+	for (size = LC_PROC_STATUS_BUF_SIZE;
+	     ret == -EOVERFLOW && size <= LC_PROC_STATUS_BUF_SIZE_MAX;
+	     size *= 2) {
+		buf = kvzalloc(size, GFP_KERNEL);
+		if (!buf)
+			return -ENOMEM;
 
-	CKINT(lc_status(buf, LC_PROC_STATUS_BUF_SIZE));
-	seq_write(m, buf, strlen(buf));
+		ret = lc_status(buf, size);
+		if (!ret)
+			seq_write(m, buf, strlen(buf));
+		kvfree(buf);
+	}
 
-out:
-	kfree(buf);
 	return ret;
 }
 
 int __init lc_proc_status_show_init(void)
 {
-	proc_create_single(LC_PROC_STATUS_FILENAME, 0444, NULL,
-			   &lc_proc_status_show);
+	/* Show Status is a required service: do not load without it */
+	if (!proc_create_single(LC_PROC_STATUS_FILENAME, 0444, NULL,
+				&lc_proc_status_show))
+		return -ENOMEM;
 	return 0;
 }
 
