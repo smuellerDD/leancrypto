@@ -21,7 +21,8 @@ use crate::ffi::leancrypto;
 use std::os::raw::c_char;
 
 pub fn status() -> String {
-    let capacity = 2300;
+    // lc_status() returns an error instead of truncated output
+    let capacity = 8192;
     let mut s = vec![0u8; capacity];
     let ptr = s.as_mut_ptr() as *mut c_char;
     let res = unsafe { leancrypto::lc_status(ptr, capacity) };

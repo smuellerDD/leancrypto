@@ -94,11 +94,37 @@ void lc_fips_integrity_checker(void);
  * @ingroup Status
  * @brief Status information about leancrypto
  *
+ * This API implements the FIPS 140-3 Show Status and Show Version services.
+ * It can be called at any time, including after a self-test failed. The
+ * output is a JSON object with the following fields:
+ *
+ * - `version`: module name and version ("leancrypto MAJOR.MINOR.PATCH").
+ * - `selfTestPassed`: algorithms whose self-test passed and which are usable.
+ *   "Lib-Available" is the library itself, i.e. the integrity test in FIPS
+ *   mode.
+ * - `selfTestNotExecuted`: algorithms whose self-test runs before their next
+ *   use.
+ * - `selfTestFailed`: algorithms whose self-test failed and which refuse
+ *   service. A failed "Lib-Available" means that no algorithm is available.
+ *   An algorithm whose self-test is running at the time of the call is not
+ *   listed in any of the three lists.
+ * - `entropySource`: entropy source of the seeded RNG, if compiled.
+ * - `seededRNGInstances`: number of seeded RNG instances.
+ * - `FIPS140Mode`: whether the FIPS 140 mode is enabled.
+ * - `accelerationSupport`: implementations usable on the current CPU.
+ *
+ * The output is never truncated silently: if it does not fit into the buffer,
+ * -EOVERFLOW is returned. The buffer then holds the NUL-terminated beginning
+ * of the output, which is not valid JSON. A buffer of 8192 bytes is
+ * recommended.
+ *
  * @param [in] outbuf Buffer to be filled with status information, allocated by
  *		      caller
  * @param [in] outlen Size of the output buffer
  *
- * @return 0 on success; < 0 on error
+ * @return 0 on success; -EINVAL if no buffer is provided; -ENOMEM if internal
+ *	   memory cannot be allocated; -EOVERFLOW if the output buffer is too
+ *	   small for the complete status
  */
 int lc_status(char *outbuf, size_t outlen);
 

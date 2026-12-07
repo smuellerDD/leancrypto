@@ -803,18 +803,18 @@ void alg_status_unset_result_all(void)
 	alg_status_unset_test_state(0);
 }
 
-static void alg_status_one(const struct alg_status_show *alg_status_show_arr,
-			   size_t array_size, uint64_t flag, atomic_t *status,
-			   char **test_completed, size_t *test_completed_len,
-			   int *comma_comp, char **test_open,
-			   size_t *test_open_len, int *comma_pen,
-			   char **errorbuf, size_t *errorbuf_len,
-			   int *comma_err)
+static int alg_status_one(const struct alg_status_show *alg_status_show_arr,
+			  size_t array_size, uint64_t flag, atomic_t *status,
+			  char **test_completed, size_t *test_completed_len,
+			  int *comma_comp, char **test_open,
+			  size_t *test_open_len, int *comma_pen,
+			  char **errorbuf, size_t *errorbuf_len,
+			  int *comma_err)
 {
 	const struct alg_status_show *alg_status_show;
 	size_t i;
 	enum lc_alg_status_result res;
-	int *comma_p;
+	int *comma_p, ret = 0;
 
 	for (i = 0, alg_status_show = alg_status_show_arr; i < array_size;
 	     i++, alg_status_show++) {
@@ -850,9 +850,11 @@ static void alg_status_one(const struct alg_status_show *alg_status_show_arr,
 		}
 
 		if (*comma_p) {
-			/* No overflow */
-			if (*outbuf_len < (size_t)alg_status_show->strlen + 5)
+			/* No overflow: report the missing entry to the caller */
+			if (*outbuf_len < (size_t)alg_status_show->strlen + 5) {
+				ret = -EOVERFLOW;
 				continue;
+			}
 
 			/* Comma */
 			*(*outbuf) = 0x2c;
@@ -874,11 +876,14 @@ static void alg_status_one(const struct alg_status_show *alg_status_show_arr,
 			*outbuf += alg_status_show->strlen + 4;
 			*outbuf_len -= alg_status_show->strlen + 4;
 		} else {
-			*comma_p = 1;
-
-			/* No overflow */
-			if (*outbuf_len < (size_t)alg_status_show->strlen + 3)
+			/* No overflow: report the missing entry to the caller */
+			if (*outbuf_len < (size_t)alg_status_show->strlen + 3) {
+				ret = -EOVERFLOW;
 				continue;
+			}
+
+			/* Only a written entry needs a separator after it */
+			*comma_p = 1;
 
 			/* Double quotes */
 			*(*outbuf) = 0x22;
@@ -896,16 +901,18 @@ static void alg_status_one(const struct alg_status_show *alg_status_show_arr,
 			*outbuf_len -= alg_status_show->strlen + 2;
 		}
 	}
+
+	return ret;
 }
 
-void alg_status_print(uint64_t flag, char *test_completed,
-		      size_t test_completed_len, char *test_open,
-		      size_t test_open_len, char *errorbuf, size_t errorbuf_len)
+int alg_status_print(uint64_t flag, char *test_completed,
+		     size_t test_completed_len, char *test_open,
+		     size_t test_open_len, char *errorbuf, size_t errorbuf_len)
 {
-	int comma_comp = 0, comma_err = 0, comma_pen = 0;
+	int comma_comp = 0, comma_err = 0, comma_pen = 0, ret = 0;
 
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_AEAD) {
-		alg_status_one(
+		ret |= alg_status_one(
 			/*
 			 * Always subtract one from the ARRAY_SIZE to skip the
 			 * last NULL entry. This entry is only there to stop
@@ -920,79 +927,125 @@ void alg_status_print(uint64_t flag, char *test_completed,
 			&comma_err);
 	}
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_KEM_PQC) {
-		alg_status_one(alg_status_show_kem_pqc,
-			       ARRAY_SIZE(alg_status_show_kem_pqc) - 1, flag,
-			       &lc_alg_status_kem_pqc, &test_completed,
-			       &test_completed_len, &comma_comp, &test_open,
-			       &test_open_len, &comma_pen, &errorbuf,
-			       &errorbuf_len, &comma_err);
+		ret |= alg_status_one(
+			alg_status_show_kem_pqc,
+			ARRAY_SIZE(alg_status_show_kem_pqc) - 1, flag,
+			&lc_alg_status_kem_pqc, &test_completed,
+			&test_completed_len, &comma_comp, &test_open,
+			&test_open_len, &comma_pen, &errorbuf, &errorbuf_len,
+			&comma_err);
 	}
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_KEM_PQC2) {
-		alg_status_one(alg_status_show_kem_pqc2,
-			       ARRAY_SIZE(alg_status_show_kem_pqc2) - 1, flag,
-			       &lc_alg_status_kem_pqc2, &test_completed,
-			       &test_completed_len, &comma_comp, &test_open,
-			       &test_open_len, &comma_pen, &errorbuf,
-			       &errorbuf_len, &comma_err);
+		ret |= alg_status_one(
+			alg_status_show_kem_pqc2,
+			ARRAY_SIZE(alg_status_show_kem_pqc2) - 1, flag,
+			&lc_alg_status_kem_pqc2, &test_completed,
+			&test_completed_len, &comma_comp, &test_open,
+			&test_open_len, &comma_pen, &errorbuf, &errorbuf_len,
+			&comma_err);
 	}
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_KEM_CLASSIC) {
-		alg_status_one(alg_status_show_kem_classic,
-			       ARRAY_SIZE(alg_status_show_kem_classic) - 1,
-			       flag, &lc_alg_status_kem_classic,
-			       &test_completed, &test_completed_len,
-			       &comma_comp, &test_open, &test_open_len,
-			       &comma_pen, &errorbuf, &errorbuf_len,
-			       &comma_err);
+		ret |= alg_status_one(
+			alg_status_show_kem_classic,
+			ARRAY_SIZE(alg_status_show_kem_classic) - 1, flag,
+			&lc_alg_status_kem_classic, &test_completed,
+			&test_completed_len, &comma_comp, &test_open,
+			&test_open_len, &comma_pen, &errorbuf, &errorbuf_len,
+			&comma_err);
 	}
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_SIG_PQC) {
-		alg_status_one(alg_status_show_sig_pqc,
-			       ARRAY_SIZE(alg_status_show_sig_pqc) - 1, flag,
-			       &lc_alg_status_sig_pqc, &test_completed,
-			       &test_completed_len, &comma_comp, &test_open,
-			       &test_open_len, &comma_pen, &errorbuf,
-			       &errorbuf_len, &comma_err);
+		ret |= alg_status_one(
+			alg_status_show_sig_pqc,
+			ARRAY_SIZE(alg_status_show_sig_pqc) - 1, flag,
+			&lc_alg_status_sig_pqc, &test_completed,
+			&test_completed_len, &comma_comp, &test_open,
+			&test_open_len, &comma_pen, &errorbuf, &errorbuf_len,
+			&comma_err);
 	}
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_SIG_CLASSIC) {
-		alg_status_one(alg_status_show_sig_classic,
-			       ARRAY_SIZE(alg_status_show_sig_classic) - 1,
-			       flag, &lc_alg_status_sig_classic,
-			       &test_completed, &test_completed_len,
-			       &comma_comp, &test_open, &test_open_len,
-			       &comma_pen, &errorbuf, &errorbuf_len,
-			       &comma_err);
+		ret |= alg_status_one(
+			alg_status_show_sig_classic,
+			ARRAY_SIZE(alg_status_show_sig_classic) - 1, flag,
+			&lc_alg_status_sig_classic, &test_completed,
+			&test_completed_len, &comma_comp, &test_open,
+			&test_open_len, &comma_pen, &errorbuf, &errorbuf_len,
+			&comma_err);
 	}
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_RNG) {
-		alg_status_one(alg_status_show_rng,
-			       ARRAY_SIZE(alg_status_show_rng) - 1, flag,
-			       &lc_alg_status_rng, &test_completed,
-			       &test_completed_len, &comma_comp, &test_open,
-			       &test_open_len, &comma_pen, &errorbuf,
-			       &errorbuf_len, &comma_err);
+		ret |= alg_status_one(
+			alg_status_show_rng,
+			ARRAY_SIZE(alg_status_show_rng) - 1, flag,
+			&lc_alg_status_rng, &test_completed,
+			&test_completed_len, &comma_comp, &test_open,
+			&test_open_len, &comma_pen, &errorbuf, &errorbuf_len,
+			&comma_err);
 	}
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_DIGEST) {
-		alg_status_one(alg_status_show_digest,
-			       ARRAY_SIZE(alg_status_show_digest) - 1, flag,
-			       &lc_alg_status_digest, &test_completed,
-			       &test_completed_len, &comma_comp, &test_open,
-			       &test_open_len, &comma_pen, &errorbuf,
-			       &errorbuf_len, &comma_err);
+		ret |= alg_status_one(
+			alg_status_show_digest,
+			ARRAY_SIZE(alg_status_show_digest) - 1, flag,
+			&lc_alg_status_digest, &test_completed,
+			&test_completed_len, &comma_comp, &test_open,
+			&test_open_len, &comma_pen, &errorbuf, &errorbuf_len,
+			&comma_err);
 	}
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_SYM) {
-		alg_status_one(alg_status_show_sym,
-			       ARRAY_SIZE(alg_status_show_sym) - 1, flag,
-			       &lc_alg_status_sym, &test_completed,
-			       &test_completed_len, &comma_comp, &test_open,
-			       &test_open_len, &comma_pen, &errorbuf,
-			       &errorbuf_len, &comma_err);
+		ret |= alg_status_one(
+			alg_status_show_sym,
+			ARRAY_SIZE(alg_status_show_sym) - 1, flag,
+			&lc_alg_status_sym, &test_completed,
+			&test_completed_len, &comma_comp, &test_open,
+			&test_open_len, &comma_pen, &errorbuf, &errorbuf_len,
+			&comma_err);
 	}
 	if ((flag & LC_ALG_STATUS_TYPE_MASK) & LC_ALG_STATUS_TYPE_AUX) {
-		alg_status_one(alg_status_show_aux,
-			       ARRAY_SIZE(alg_status_show_aux) - 1, flag,
-			       &lc_alg_status_aux, &test_completed,
-			       &test_completed_len, &comma_comp, &test_open,
-			       &test_open_len, &comma_pen, &errorbuf,
-			       &errorbuf_len, &comma_err);
+		ret |= alg_status_one(
+			alg_status_show_aux,
+			ARRAY_SIZE(alg_status_show_aux) - 1, flag,
+			&lc_alg_status_aux, &test_completed,
+			&test_completed_len, &comma_comp, &test_open,
+			&test_open_len, &comma_pen, &errorbuf, &errorbuf_len,
+			&comma_err);
 	}
+
+	/* All entries report -EOVERFLOW, so the OR keeps that value */
+	return ret;
+}
+
+static size_t
+alg_status_print_size_one(const struct alg_status_show *alg_status_show_arr,
+			  size_t array_size)
+{
+	size_t i, len = 0;
+
+	/* Each entry needs at most ", \"<name>\"" */
+	for (i = 0; i < array_size; i++)
+		len += (size_t)alg_status_show_arr[i].strlen + 4;
+
+	return len;
+}
+
+#define ALG_STATUS_PRINT_SIZE_ONE(arr)                                         \
+	alg_status_print_size_one(arr, ARRAY_SIZE(arr) - 1)
+
+/*
+ * Buffer size for one alg_status_print output buffer that can hold every
+ * algorithm compiled into the library, including the terminating NUL. Each
+ * algorithm is listed in one of the buffers at most, but in the worst case all
+ * of them are listed in the same one (e.g. all self-tests pending or failed).
+ */
+size_t alg_status_print_size(void)
+{
+	return ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_aead) +
+	       ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_kem_pqc) +
+	       ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_kem_pqc2) +
+	       ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_kem_classic) +
+	       ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_sig_pqc) +
+	       ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_sig_classic) +
+	       ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_rng) +
+	       ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_digest) +
+	       ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_sym) +
+	       ALG_STATUS_PRINT_SIZE_ONE(alg_status_show_aux) + 1;
 }
 
 /*

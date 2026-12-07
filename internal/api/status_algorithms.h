@@ -366,10 +366,10 @@ void alg_status_unset_result_all(void);
 
 enum lc_alg_status_result alg_status_get_result(uint64_t flag);
 
-void alg_status_print(uint64_t flag, char *test_completed,
-		      size_t test_completed_len, char *test_open,
-		      size_t test_open_len, char *errorbuf,
-		      size_t errorbuf_len);
+int alg_status_print(uint64_t flag, char *test_completed,
+		     size_t test_completed_len, char *test_open,
+		     size_t test_open_len, char *errorbuf, size_t errorbuf_len);
+size_t alg_status_print_size(void);
 
 void non_pqc_algs_enable(void);
 int non_pqc_algs_enabled(void);

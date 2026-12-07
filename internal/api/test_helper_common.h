@@ -91,13 +91,13 @@ static inline int test_validate_status(int ret, enum lc_alg_status_val status,
 static inline int test_print_status(void)
 {
 	struct workspace {
-		char status[2500];
+		char status[8192];
 	};
 	int ret = 0;
 	LC_DECLARE_MEM(ws, struct workspace, 8);
 
-	lc_status(ws->status, sizeof(ws->status));
-	if (strlen(ws->status) == 0) {
+	if (lc_status(ws->status, sizeof(ws->status)) < 0 ||
+	    strlen(ws->status) == 0) {
 		ret += 1;
 		goto out;
 	}
