@@ -44,6 +44,29 @@ The `leancrypto-fips` FIPS module implements a service indicator accessible with
 
 The API of `lc_status` provides the version information along with the status whether the FIPS mode is active. The information about the enabled FIPS mode can be obtained programmatically with the API call of `lc_alg_status(LC_ALG_STATUS_LIB)`.
 
+## Show Status and Show Version
+
+The FIPS 140-3 Show Status and Show Version services are provided by the following interfaces:
+
+| Service | User space (`leancrypto-fips`) | Linux kernel (`leancrypto.ko`) |
+|---|---|---|
+| Show Version | `lc_status`, field `version` | `/proc/leancrypto`, field `version` |
+| Show Status (module) | `lc_status`, fields `FIPS140Mode` and the `Lib-Available` entry; `lc_lib_alg_status` | `/proc/leancrypto`, same fields; `lc_lib_alg_status` |
+| Show Status (self-tests) | `lc_status`, fields `selfTestPassed`, `selfTestNotExecuted`, `selfTestFailed`; `lc_status_get_result` | `/proc/leancrypto`, same fields; `lc_status_get_result` |
+| Service indicator | `lc_alg_status` and the `lc_*_alg_status` / `lc_*_ctx_alg_status` APIs, see [Service Indicator](#service-indicator) | same APIs |
+
+`/proc/leancrypto` contains the output of `lc_status` and is readable by every user. The fields are documented with `lc_status` in `lc_status.h`. The status reflects the state at the time of the call:
+
+* Operational: `FIPS140Mode` is `true`, `Lib-Available` is listed in `selfTestPassed` and `selfTestFailed` is empty. An algorithm listed in `selfTestNotExecuted` performs its self-test before its next use.
+
+* Degraded mode: one or more algorithms are listed in `selfTestFailed`. These algorithms refuse their services, all others remain available. See [Cryptographic Algorithm Self Test and Degraded Mode](#cryptographic-algorithm-self-test-and-degraded-mode).
+
+* Error state: `Lib-Available` is listed in `selfTestFailed`, i.e. the integrity test failed and no algorithm is available.
+
+The status services are available in all of these states. `lc_status` never returns truncated output as success: if the caller's buffer is too small for the complete status, it returns `-EOVERFLOW`. `/proc/leancrypto` enlarges its buffer until the complete status fits.
+
+In the Linux kernel, `/proc/leancrypto` is available while `leancrypto.ko` is loaded. If the module initialization fails, the module is not loaded and the load operation returns the error.
+
 ## Cryptographic Algorithm Self Test and Degraded Mode
 
 Each cryptographic algorithm has its own power-up self test which is executed before this algorithm is used for the first time.
