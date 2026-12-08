@@ -22,6 +22,7 @@
 #include <linux/module.h>
 #include <linux/types.h>
 
+#include "hmac_internal.h"
 #include "lc_hmac.h"
 #include "lc_sha256.h"
 #include "lc_sha3.h"
@@ -146,9 +147,11 @@ static int lc_kernel_hmac_final(struct shash_desc *desc, u8 *out)
 	struct lc_hmac_ctx *sctx =
 		LC_HASH_GET_ALIGNED_CTX(shash_desc_ctx(desc));
 
-	lc_hmac_final(sctx, out);
-
-	return 0;
+	/*
+	 * Do not report success with a zero-filled MAC if the hash self test
+	 * failed after the operation was initialized.
+	 */
+	return lc_hmac_final_internal(sctx, out);
 }
 
 static struct shash_alg lc_hmac_algs[] = {

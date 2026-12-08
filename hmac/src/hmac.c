@@ -215,15 +215,20 @@ LC_INTERFACE_FUNCTION(void, lc_hmac_update, struct lc_hmac_ctx *hmac_ctx,
 	lc_hash_update(hash_ctx, in, inlen);
 }
 
-LC_INTERFACE_FUNCTION(void, lc_hmac_final, struct lc_hmac_ctx *hmac_ctx,
-		      uint8_t *mac)
+/*
+ * Returns the lc_hash_init() error of the outer hash, e.g. when the hash self
+ * test failed after the HMAC operation was initialized. The MAC is
+ * zero-filled in that case.
+ */
+int lc_hmac_final_internal(struct lc_hmac_ctx *hmac_ctx, uint8_t *mac)
 {
 	struct lc_hash_ctx *hash_ctx;
 	const struct lc_hmac_key *key;
 	const uint8_t *k_opad;
+	int ret;
 
 	if (!hmac_ctx)
-		return;
+		return -EINVAL;
 
 	hash_ctx = &hmac_ctx->hash_ctx;
 	key = hmac_ctx->key;
@@ -231,9 +236,10 @@ LC_INTERFACE_FUNCTION(void, lc_hmac_final, struct lc_hmac_ctx *hmac_ctx,
 
 	lc_hash_final(hash_ctx, mac);
 
-	if (lc_hash_init(hash_ctx)) {
+	ret = lc_hash_init(hash_ctx);
+	if (ret) {
 		memset(mac, 0, lc_hash_digestsize(hash_ctx));
-		return;
+		return ret;
 	}
 	lc_hash_update(hash_ctx, k_opad, lc_hash_blocksize(hash_ctx));
 	lc_hash_update(hash_ctx, mac, lc_hash_digestsize(hash_ctx));
@@ -241,6 +247,14 @@ LC_INTERFACE_FUNCTION(void, lc_hmac_final, struct lc_hmac_ctx *hmac_ctx,
 
 	/* Timecop: mac is not sensitive regarding side-channels. */
 	unpoison(mac, lc_hash_digestsize(hash_ctx));
+
+	return 0;
+}
+
+LC_INTERFACE_FUNCTION(void, lc_hmac_final, struct lc_hmac_ctx *hmac_ctx,
+		      uint8_t *mac)
+{
+	lc_hmac_final_internal(hmac_ctx, mac);
 }
 
 LC_INTERFACE_FUNCTION(int, lc_hmac_alloc, const struct lc_hash *hash,
@@ -303,7 +317,7 @@ LC_INTERFACE_FUNCTION(int, lc_hmac, const struct lc_hash *hash,
 
 	CKINT(lc_hmac_init(hmac_ctx, key, keylen));
 	lc_hmac_update(hmac_ctx, in, inlen);
-	lc_hmac_final(hmac_ctx, mac);
+	CKINT(lc_hmac_final_internal(hmac_ctx, mac));
 
 out:
 	lc_hmac_zero(hmac_ctx);
