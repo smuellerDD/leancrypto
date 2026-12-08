@@ -34,6 +34,14 @@ extern "C" {
 int lc_hmac_init_kdf(struct lc_hmac_ctx *hmac_ctx, const uint8_t *key,
 		     size_t keylen);
 
+/*
+ * lc_hmac_final that reports a failure of the outer hash, e.g. when the hash
+ * self test failed after the HMAC operation was initialized. On error the MAC
+ * is zero-filled. Used where an error can be returned to the caller (Linux
+ * kernel crypto API .final, lc_hmac); the public lc_hmac_final is void.
+ */
+int lc_hmac_final_internal(struct lc_hmac_ctx *hmac_ctx, uint8_t *mac);
+
 #ifdef __cplusplus
 }
 #endif

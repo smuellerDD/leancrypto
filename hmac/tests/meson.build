@@ -15,6 +15,22 @@ hmac_sha2_512_tester = executable('hmac_sha2_512_tester',
 				  dependencies: leancrypto
 				 )
 
+if get_option('sha2-256').enabled()
+	# Static library: the tester calls the internal lc_hmac_final_internal
+	# and alg_status_set_result.
+	hmac_final_err_tester = executable('hmac_final_err_tester',
+					   [ 'hmac_final_err_tester.c' ],
+					   include_directories: [
+						include_dirs,
+						include_internal_dirs
+					   ],
+					   dependencies: leancrypto_static_lib
+					  )
+	test('HMAC final error', hmac_final_err_tester,
+	     suite: regression,
+	     should_fail: fips140_negative_expect_fail)
+endif
+
 test('HMAC SHA2-256', hmac_sha2_256_tester, suite: regression)
 test('HMAC SHA2-512', hmac_sha2_512_tester, suite: regression)
 test('HMAC SHA3-224', hmac_tester, suite: regression)
