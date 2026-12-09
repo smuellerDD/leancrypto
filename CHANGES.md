@@ -8,6 +8,7 @@ Changes 1.9.2-prerelease
 * Various fixes by Jake Maynard
 * GCM: enforce internal IV generation for FIPS only on encrypt as reported by Jayson Sao <jaysonsao@gmail.com>
 * Build system: fix race in generating libleancrypto-fips.so
+* doc directories: all are removed to prevent possible disallowed re-distribution of information
 
 Changes 1.9.1
 * Fixes in small compilation support
