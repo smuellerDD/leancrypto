@@ -187,13 +187,17 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 	printed = snprintf(outbuf, outlen,
 			   "{\n  \"version\": \"leancrypto %u.%u.%u\",\n",
 			   MAJVERSION, MINVERSION, PATCHLEVEL);
-	if (printed < 0 || (size_t)printed >= outlen)
-		return -EOVERFLOW;
+	if (printed < 0 || (size_t)printed >= outlen) {
+		ret = -EOVERFLOW;
+		goto out;
+	}
 
 	if (alg_status_print((uint64_t)-1, status_pass, alg_size,
 			     status_untested, alg_size, status_error,
-			     alg_size))
+			     alg_size)) {
 		ret = -EOVERFLOW;
+		goto out;
+	}
 
 	len = strlen(outbuf);
 	printed = snprintf(outbuf + len, outlen - len,
@@ -201,8 +205,10 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 			   "  \"selfTestNotExecuted\": [ %s ],\n"
 			   "  \"selfTestFailed\": [ %s ],\n",
 			   status_pass, status_untested, status_error);
-	if (printed < 0 || (size_t)printed >= outlen - len)
-		return -EOVERFLOW;
+	if (printed < 0 || (size_t)printed >= outlen - len) {
+		ret = -EOVERFLOW;
+		goto out;
+	}
 
 	len = strlen(outbuf);
 	lc_seeded_rng_status(outbuf + len, outlen - len);
@@ -431,8 +437,10 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 		,
 		"\"C\"",
 		pclmulqdq, pmull, riscv64_rvv_zbb);
-	if (printed < 0 || (size_t)printed >= outlen - len)
-		return -EOVERFLOW;
+	if (printed < 0 || (size_t)printed >= outlen - len) {
+		ret = -EOVERFLOW;
+		goto out;
+	}
 
 #ifdef __clang__
 #pragma GCC diagnostic pop

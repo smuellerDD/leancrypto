@@ -33,7 +33,7 @@ static int status_tester_buffer_size(void)
 {
 	struct workspace {
 		char full[LC_STATUS_TESTER_BUF_SIZE];
-		char small[LC_STATUS_TESTER_BUF_SIZE];
+		char small_buf[LC_STATUS_TESTER_BUF_SIZE];
 	};
 	size_t len, i;
 	int ret = 0, rc;
@@ -60,14 +60,15 @@ static int status_tester_buffer_size(void)
 	}
 
 	for (i = 1; i <= len; i++) {
-		memset(ws->small, 0xff, sizeof(ws->small));
-		rc = lc_status(ws->small, i);
+		memset(ws->small_buf, 0xff, sizeof(ws->small_buf));
+		rc = lc_status(ws->small_buf, i);
 		if (rc != -EOVERFLOW) {
 			printf("lc_status with buffer length %zu of %zu required returned %d instead of -EOVERFLOW\n",
 			       i, len + 1, rc);
 			ret = 1;
 		}
-		if (ws->small[i - 1] != '\0' || ws->small[i] != (char)0xff) {
+		if (ws->small_buf[i - 1] != '\0' ||
+		    ws->small_buf[i] != (char)0xff) {
 			printf("lc_status with buffer length %zu: output not terminated within the buffer\n",
 			       i);
 			ret = 1;
@@ -76,8 +77,8 @@ static int status_tester_buffer_size(void)
 			goto out;
 	}
 
-	rc = lc_status(ws->small, len + 1);
-	if (rc || strcmp(ws->small, ws->full)) {
+	rc = lc_status(ws->small_buf, len + 1);
+	if (rc || strcmp(ws->small_buf, ws->full)) {
 		printf("lc_status with buffer length %zu returned %d or different output\n",
 		       len + 1, rc);
 		ret = 1;

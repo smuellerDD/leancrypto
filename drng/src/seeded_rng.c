@@ -577,7 +577,8 @@ out:
 
 void lc_seeded_rng_status(char *buf, size_t len)
 {
-	if (len < 21 || !buf)
+	/* At least the sizes of the two status prints must exist */
+	if (len < (21 + 20) || !buf)
 		return;
 
 	/* Add the \0 as a safety-measure */
