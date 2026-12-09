@@ -158,8 +158,9 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 	 * Prevent strlen on an empty buffer which reads caller memory till
 	 * finding NULL.
 	 */
-	if (!outbuf || !outlen)
-		return -EINVAL;
+	CKNULL(outbuf, -EINVAL);
+	CKNULL(outlen, -EINVAL);
+
 	outbuf[0] = '\0';
 
 	/*
@@ -178,8 +179,7 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 	printed = snprintf(outbuf, outlen,
 			   "{\n  \"version\": \"leancrypto %u.%u.%u\",\n",
 			   MAJVERSION, MINVERSION, PATCHLEVEL);
-	if (printed < 0 || (size_t)printed >= outlen)
-		ret = -EOVERFLOW;
+	CKRET((printed < 0 || (size_t)printed >= outlen), -EOVERFLOW);
 
 	if (alg_status_print((uint64_t)-1, status_pass, alg_size,
 			     status_untested, alg_size, status_error,
@@ -192,8 +192,7 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 			   "  \"selfTestNotExecuted\": [ %s ],\n"
 			   "  \"selfTestFailed\": [ %s ],\n",
 			   status_pass, status_untested, status_error);
-	if (printed < 0 || (size_t)printed >= outlen - len)
-		ret = -EOVERFLOW;
+	CKRET((printed < 0 || (size_t)printed >= outlen - len), -EOVERFLOW);
 
 	len = strlen(outbuf);
 	lc_seeded_rng_status(outbuf + len, outlen - len);
@@ -422,8 +421,7 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 		,
 		"\"C\"",
 		pclmulqdq, pmull, riscv64_rvv_zbb);
-	if (printed < 0 || (size_t)printed >= outlen - len)
-		ret = -EOVERFLOW;
+	CKRET((printed < 0 || (size_t)printed >= outlen - len), -EOVERFLOW);
 
 #ifdef __clang__
 #pragma GCC diagnostic pop
