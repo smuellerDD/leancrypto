@@ -17,3 +17,5 @@ Module.symvers
 linux_kernel/lc_*.h
 
 wycheproof-rs
+
+*/doc/
