@@ -30,8 +30,6 @@ fi
 
 global_failure_count=0
 
-trap "rm -rf $TMPDIR" 0 1 2 3 15
-
 color()
 {
 	bg=0
