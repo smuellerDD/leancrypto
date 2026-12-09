@@ -208,5 +208,5 @@ LC_INTERFACE_FUNCTION(enum lc_alg_status_val, lc_pbkdf2_alg_status,
 		return lc_alg_status_unknown;
 
 	return lc_alg_status(LC_ALG_STATUS_PBKDF2 |
-			     lc_hash_is_fips_eligible(hash));
+			     lc_hash_is_hmac_fips_eligible(hash));
 }

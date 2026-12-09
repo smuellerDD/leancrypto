@@ -393,7 +393,7 @@ LC_INTERFACE_FUNCTION(enum lc_alg_status_val, lc_hkdf_alg_status,
 		return lc_alg_status_unknown;
 
 	return lc_alg_status(LC_ALG_STATUS_HKDF |
-			     lc_hash_is_fips_eligible(hash));
+			     lc_hash_is_hmac_fips_eligible(hash));
 }
 
 static int lc_hkdf_rng_seed(void *_state, const uint8_t *seed, size_t seedlen,

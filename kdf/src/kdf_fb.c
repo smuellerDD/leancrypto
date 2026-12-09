@@ -102,7 +102,7 @@ LC_INTERFACE_FUNCTION(int, lc_kdf_fb_generate, struct lc_hmac_ctx *hmac_ctx,
 	h = lc_hmac_macsize(hmac_ctx);
 
 	/* require the presence of an IV */
-	if (ivlen != h)
+	if (!h || ivlen != h)
 		return -EINVAL;
 
 	/* Timecop: generated data is not sensitive for side-channels. */
@@ -189,5 +189,5 @@ LC_INTERFACE_FUNCTION(enum lc_alg_status_val, lc_kdf_fb_alg_status,
 		return lc_alg_status_unknown;
 
 	return lc_alg_status(LC_ALG_STATUS_FB_KDF |
-			     lc_hash_is_fips_eligible(hash));
+			     lc_hash_is_hmac_fips_eligible(hash));
 }

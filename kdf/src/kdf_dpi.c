@@ -96,6 +96,8 @@ LC_INTERFACE_FUNCTION(int, lc_kdf_dpi_generate, struct lc_hmac_ctx *hmac_ctx,
 		return -EMSGSIZE;
 
 	h = lc_hmac_macsize(hmac_ctx);
+	if (!h)
+		return -EINVAL;
 	memset(Ai, 0, h);
 
 	/* Timecop: generated data is not sensitive for side-channels. */
@@ -186,5 +188,5 @@ LC_INTERFACE_FUNCTION(enum lc_alg_status_val, lc_kdf_dpi_alg_status,
 		return lc_alg_status_unknown;
 
 	return lc_alg_status(LC_ALG_STATUS_DPI_KDF |
-			     lc_hash_is_fips_eligible(hash));
+			     lc_hash_is_hmac_fips_eligible(hash));
 }

@@ -20,6 +20,7 @@
 
 #include "compare.h"
 #include "fips_mode.h"
+#include "hash_common.h"
 #include "hmac_internal.h"
 #include "hmac_selftest.h"
 #include "lc_hmac.h"
@@ -55,6 +56,13 @@ static int lc_hmac_reinit_internal(struct lc_hmac_ctx *hmac_ctx)
 
 	hash_ctx = &hmac_ctx->hash_ctx;
 	CKINT(lc_hash_init(hash_ctx));
+
+	/*
+	 * HMAC needs a fixed-size digest. An XOF (e.g. SHAKE) has no digest
+	 * size after init, so HMAC would produce no MAC and the HMAC-based
+	 * KDFs would never return.
+	 */
+	CKRET(!lc_hash_digestsize(hash_ctx), -EINVAL);
 
 	key = hmac_ctx->key;
 	if (!key)
@@ -348,8 +356,8 @@ LC_INTERFACE_FUNCTION(enum lc_alg_status_val, lc_hmac_alg_status,
 	if (!hash)
 		return 0;
 
-	/* A priori, all hash types are allowed for FIPS */
-	return lc_alg_status(LC_ALG_STATUS_HMAC | LC_ALG_STATUS_FIPS);
+	return lc_alg_status(LC_ALG_STATUS_HMAC |
+			     lc_hash_is_hmac_fips_eligible(hash));
 }
 
 LC_INTERFACE_FUNCTION(enum lc_alg_status_val, lc_hmac_ctx_alg_status,
