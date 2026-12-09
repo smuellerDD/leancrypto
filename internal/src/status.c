@@ -157,9 +157,14 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 	/*
 	 * Prevent strlen on an empty buffer which reads caller memory till
 	 * finding NULL.
+	 *
+	 * Do not use ret_checkers in here to avoid causing errors with
+	 * status_tester_json.sh
 	 */
-	CKNULL(outbuf, -EINVAL);
-	CKNULL(outlen, -EINVAL);
+	if (!outbuf || !outlen)
+		return -EINVAL;
+	if (alg_size == 0)
+		return -EFAULT;
 
 	outbuf[0] = '\0';
 
@@ -169,6 +174,9 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 	 */
 	CKINT(lc_alloc_aligned((void **)&status_pass, sizeof(uint64_t),
 			       3 * alg_size));
+	/* Shut up compiler warning on string overflow */
+	CKNULL(status_pass, -EFAULT);
+
 	status_error = status_pass + alg_size;
 	status_untested = status_error + alg_size;
 	/* A list without entries is not written by alg_status_print */
@@ -179,7 +187,8 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 	printed = snprintf(outbuf, outlen,
 			   "{\n  \"version\": \"leancrypto %u.%u.%u\",\n",
 			   MAJVERSION, MINVERSION, PATCHLEVEL);
-	CKRET((printed < 0 || (size_t)printed >= outlen), -EOVERFLOW);
+	if (printed < 0 || (size_t)printed >= outlen)
+		return -EOVERFLOW;
 
 	if (alg_status_print((uint64_t)-1, status_pass, alg_size,
 			     status_untested, alg_size, status_error,
@@ -192,7 +201,8 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 			   "  \"selfTestNotExecuted\": [ %s ],\n"
 			   "  \"selfTestFailed\": [ %s ],\n",
 			   status_pass, status_untested, status_error);
-	CKRET((printed < 0 || (size_t)printed >= outlen - len), -EOVERFLOW);
+	if (printed < 0 || (size_t)printed >= outlen - len)
+		return -EOVERFLOW;
 
 	len = strlen(outbuf);
 	lc_seeded_rng_status(outbuf + len, outlen - len);
@@ -421,7 +431,8 @@ LC_INTERFACE_FUNCTION(int, lc_status, char *outbuf, size_t outlen)
 		,
 		"\"C\"",
 		pclmulqdq, pmull, riscv64_rvv_zbb);
-	CKRET((printed < 0 || (size_t)printed >= outlen - len), -EOVERFLOW);
+	if (printed < 0 || (size_t)printed >= outlen - len)
+		return -EOVERFLOW;
 
 #ifdef __clang__
 #pragma GCC diagnostic pop
