@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 #
 # Written by Stephan Mueller <smueller@chronox.de>
 #
