@@ -114,6 +114,8 @@ static int lc_kdf_ctr_generate_internal(struct lc_hmac_ctx *hmac_ctx,
 		return -EMSGSIZE;
 
 	h = lc_hmac_macsize(hmac_ctx);
+	if (!h)
+		return -EINVAL;
 
 	/* Timecop: generated data is not sensitive for side-channels. */
 	while (dlen) {
@@ -205,7 +207,7 @@ LC_INTERFACE_FUNCTION(enum lc_alg_status_val, lc_kdf_ctr_alg_status,
 		return lc_alg_status_unknown;
 
 	return lc_alg_status(LC_ALG_STATUS_CTR_KDF |
-			     lc_hash_is_fips_eligible(hash));
+			     lc_hash_is_hmac_fips_eligible(hash));
 }
 
 static int lc_kdf_ctr_rng_seed(void *_state, const uint8_t *seed,
