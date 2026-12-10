@@ -282,7 +282,7 @@ static int drbg_hmac_generate_internal(struct lc_drbg_hmac_state *drbg,
 		/* 10.1.2.5 step 6 */
 		if (addtl)
 			addtl->next = NULL;
-		drbg_hmac_update(drbg, addtl);
+		CKINT(drbg_hmac_update(drbg, addtl));
 
 		buf += todo;
 		buflen -= todo;
@@ -328,6 +328,7 @@ static int lc_drbg_hmac_seed_nocheck(void *_state, const uint8_t *seedbuf,
 	struct lc_drbg_hmac_state *drbg_hmac = _state;
 	struct lc_drbg_string seed;
 	struct lc_drbg_string pers;
+	int ret;
 
 	if (!drbg_hmac)
 		return -EINVAL;
@@ -350,10 +351,11 @@ static int lc_drbg_hmac_seed_nocheck(void *_state, const uint8_t *seedbuf,
 		seed.next = &pers;
 	}
 
-	drbg_hmac_update(drbg_hmac, &seed);
+	CKINT(drbg_hmac_update(drbg_hmac, &seed));
 	drbg_hmac->seeded = 1;
 
-	return 0;
+out:
+	return ret;
 }
 
 static int lc_drbg_hmac_seed(void *_state, const uint8_t *seedbuf,

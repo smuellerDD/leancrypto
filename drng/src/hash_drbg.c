@@ -328,7 +328,7 @@ static int drbg_hash_update(struct lc_drbg_hash_state *drbg,
 	lc_drbg_string_fill(&data2, drbg->V, LC_DRBG_HASH_STATELEN);
 	data1.next = &data2;
 	/* 10.1.1.2 / 10.1.1.3 step 4 */
-	drbg_hash_df(drbg, drbg->C, LC_DRBG_HASH_STATELEN, &data1);
+	CKINT(drbg_hash_df(drbg, drbg->C, LC_DRBG_HASH_STATELEN, &data1));
 
 out:
 	lc_memset_secure(drbg->scratchpad, 0, LC_DRBG_HASH_STATELEN);
