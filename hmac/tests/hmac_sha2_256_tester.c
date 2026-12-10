@@ -19,6 +19,7 @@
 
 #include "compare.h"
 #include "lc_hmac.h"
+#include "lc_memset_secure.h"
 #include "lc_sha256.h"
 #include "ret_checkers.h"
 #include "test_helper_common.h"
@@ -74,6 +75,52 @@ out:
 	return !!ret;
 }
 
+/*
+ * Switching a context from its implied key buffer to an external HMAC key
+ * must erase the pads of the previous key held in the implied buffer:
+ * lc_hmac_zero only clears that buffer while the context points to it.
+ */
+static int hmac_sha2_256_implied_key_zeroize_tester(void)
+{
+	static const uint8_t key_old[32] = {
+		0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa,
+		0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa,
+		0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa,
+		0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa
+	};
+	static const uint8_t key_new[32] = {
+		0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55,
+		0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55,
+		0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55,
+		0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55
+	};
+	struct lc_hmac_key key = { 0 };
+	const uint8_t *implied;
+	size_t i;
+	int ret;
+	LC_HMAC_CTX_ON_STACK(hmac_ctx, lc_sha256);
+
+	implied = (const uint8_t *)hmac_ctx + sizeof(struct lc_hmac_ctx);
+
+	CKINT(lc_hmac_init(hmac_ctx, key_old, sizeof(key_old)));
+	CKINT(lc_hmac_setkey(&key, lc_sha256, key_new, sizeof(key_new)));
+	CKINT(lc_hmac_init_with_hmac_key(hmac_ctx, &key));
+
+	for (i = 0; i < LC_HMAC_KEY_SIZE; i++) {
+		if (implied[i]) {
+			printf("HMAC SHA2-256 implied key not erased at %zu\n",
+			       i);
+			ret = 1;
+			goto out;
+		}
+	}
+
+out:
+	lc_hmac_zero(hmac_ctx);
+	lc_memset_secure(&key, 0, sizeof(key));
+	return !!ret;
+}
+
 LC_TEST_FUNC(int, main, int argc, char *argv[])
 {
 	int ret;
@@ -82,6 +129,7 @@ LC_TEST_FUNC(int, main, int argc, char *argv[])
 	(void)argv;
 
 	ret = hmac_sha2_256_tester();
+	ret += hmac_sha2_256_implied_key_zeroize_tester();
 
 	ret = test_validate_status(ret, lc_hash_alg_status(lc_sha256), 1);
 	ret = test_validate_status(ret, lc_hmac_alg_status(lc_sha256), 1);
