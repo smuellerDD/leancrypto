@@ -19,6 +19,7 @@
 
 #include "asn1_encoder.h"
 #include "lc_memory_support.h"
+#include "lc_memset_secure.h"
 #include "ret_checkers.h"
 #include "visibility.h"
 
@@ -42,10 +43,16 @@ LC_INTERFACE_FUNCTION(int, lc_asn1_ber_encoder_small,
 		      uint8_t *data, size_t *in_out_avail_datalen)
 {
 	struct lc_asn1_enc_stack ws = { 0 };
+	int ret;
 
 	ws.max_level = MAX_LEVEL_STACK_HIERARCHY;
 	ws.max_stack = MAX_STACK_MEM_PER_HIERARCHY;
 
-	return asn1_ber_encoder_ws(encoder, context, data, in_out_avail_datalen,
-				   &ws);
+	ret = asn1_ber_encoder_ws(encoder, context, data, in_out_avail_datalen,
+				  &ws);
+
+	/* The workspace holds copies of the encoded data, e.g. private keys */
+	lc_memset_secure(&ws, 0, sizeof(ws));
+
+	return ret;
 }
