@@ -19,6 +19,7 @@
 
 #include "asn1_encoder.h"
 #include "lc_memory_support.h"
+#include "lc_memset_secure.h"
 #include "ret_checkers.h"
 #include "visibility.h"
 
@@ -40,7 +41,7 @@ LC_INTERFACE_FUNCTION(int, lc_asn1_ber_encoder,
 		      const struct lc_asn1_encoder *encoder, void *context,
 		      uint8_t *data, size_t *in_out_avail_datalen)
 {
-	struct lc_asn1_enc_stack *ws;
+	struct lc_asn1_enc_stack *ws = NULL;
 	int ret;
 
 	CKINT(lc_alloc_aligned((void **)&ws, 8,
@@ -52,6 +53,10 @@ LC_INTERFACE_FUNCTION(int, lc_asn1_ber_encoder,
 				  ws));
 
 out:
-	lc_free(ws);
+	/* The workspace holds copies of the encoded data, e.g. private keys */
+	if (ws) {
+		lc_memset_secure(ws, 0, sizeof(*ws));
+		lc_free(ws);
+	}
 	return ret;
 }
