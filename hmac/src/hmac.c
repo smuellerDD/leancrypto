@@ -189,10 +189,21 @@ static int
 lc_hmac_init_with_hmac_key_nocheck(struct lc_hmac_ctx *hmac_ctx,
 				   const struct lc_hmac_key *hmac_key)
 {
+	uint8_t *implied_key;
 	int ret = 0;
 
 	CKNULL(hmac_ctx, -EINVAL);
 	CKNULL(hmac_key, -EINVAL);
+
+	/*
+	 * The context may still hold the pads of a key set with lc_hmac_init
+	 * in its implied key buffer. Once the key pointer is redirected,
+	 * lc_hmac_zero no longer clears that buffer, so do it now.
+	 */
+	implied_key = (uint8_t *)hmac_ctx + sizeof(struct lc_hmac_ctx);
+	if ((const uint8_t *)hmac_ctx->key == implied_key &&
+	    (const uint8_t *)hmac_key != implied_key)
+		lc_memset_secure(implied_key, 0, LC_HMAC_KEY_SIZE);
 
 	hmac_ctx->key = hmac_key;
 	CKINT(lc_hmac_reinit_internal(hmac_ctx));
