@@ -626,6 +626,23 @@ if get_option('pkcs7_parser').enabled()
 			suite: regression,
 			should_fail: fips140_negative_expect_fail)
 
+		# Failing validation:
+		# * path length is 2
+		# * CA pathlen in cert is 1
+		# * the signer certificate carries the SKID of the intermediate
+		#   1 CA certificate and the signer is identified with its
+		#   issuer and serial number: the path length check of the
+		#   intermediate 1 CA certificate must not be skipped due to the
+		#   identical SKID
+		test('PKCS7 Trust Validation - PKCS#7 with small pathlen and SKID copy',
+			pkcs7_trust_tester,
+			args: [ '-f', certdir + 'ml-dsa87_pathlen1_cacert.der',
+				'-p', certdir + 'ml-dsa-skid-copy_pathlen1.p7b',
+				'-v', certdir + 'ml-dsa87_pathlen1_cacert.der',
+				'-e', '250' ],
+			suite: regression,
+			should_fail: fips140_negative_expect_fail)
+
 		if (host_machine.system() != 'windows' and
 		    get_option('efi').disabled() and
 		    get_option('apps').enabled() and
@@ -679,6 +696,29 @@ if get_option('pkcs7_parser').enabled()
 					'--x509-cert', certdir + 'ml-dsa44_pathlen1_int2.der',
 					'--x509-cert', certdir + 'ml-dsa65_pathlen1_int1.der',
 					'--signer-sk-file', certdir + 'ml-dsa87_pathlen1_leaf.privkey',
+					'--trust-anchor', certdir + 'ml-dsa87_pathlen1_cacert.der',
+					'--trust-anchor', certdir + 'ml-dsa65_pathlen1_int1.der',
+					],
+				suite: regression,
+				should_fail: true)
+
+			# Failing validation:
+			# * path length is 2
+			# * CA pathlen in cert is 1
+			# * the intermediate 1 CA certificate is only present
+			#   in the trust store; the message holds a self-signed
+			#   certificate with the same issuer, serial number and
+			#   SKID instead: the path length check of the
+			#   intermediate 1 CA certificate must still be applied
+			test('PKCS7 Trust Validation - PKCS#7 with small pathlen and decoy root CA',
+				lc_pkcs7_generator,
+				args: [	'--print',
+					'--noout',
+					'-i', certdir + 'ml-dsa87_pathlen1_cacert.der',
+					'--x509-signer', certdir + 'ml-dsa87_pathlen1_leaf.der',
+					'--signer-sk-file', certdir + 'ml-dsa87_pathlen1_leaf.privkey',
+					'--x509-cert', certdir + 'ml-dsa44_pathlen1_int2.der',
+					'--x509-cert', certdir + 'ml-dsa44_pathlen1_decoy_int1.der',
 					'--trust-anchor', certdir + 'ml-dsa87_pathlen1_cacert.der',
 					'--trust-anchor', certdir + 'ml-dsa65_pathlen1_int1.der',
 					],
