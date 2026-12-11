@@ -176,11 +176,29 @@ static int pkcs7_find_key(struct lc_pkcs7_message *pkcs7,
 	return -ENOKEY;
 }
 
+/*
+ * Two certificate structures refer to the same certificate if they are the
+ * same structure or hold the same encoded certificate. Identifiers found in
+ * a certificate, such as the SKID or the serial number, are chosen by its
+ * issuer and thus must not be used to establish that two certificates are
+ * the same.
+ */
+static int lc_pkcs7_cert_same(const struct lc_x509_certificate *cert1,
+			      const struct lc_x509_certificate *cert2)
+{
+	if (cert1 == cert2)
+		return 1;
+
+	if (!cert1->raw_cert || !cert2->raw_cert || !cert1->raw_cert_size)
+		return 0;
+
+	return !lc_memcmp_secure(cert1->raw_cert, cert1->raw_cert_size,
+				 cert2->raw_cert, cert2->raw_cert_size);
+}
+
 static int lc_pkcs7_verify_pathlen(struct lc_x509_certificate *leaf,
 				   const struct lc_x509_certificate *signer)
 {
-	const uint8_t *skid1, *skid2;
-	size_t skid1len, skid2len;
 	int ret;
 
 	BUILD_BUG_ON(LC_PATHLEN_MAXSIZE < LC_KEY_CA_MAXLEN);
@@ -208,9 +226,7 @@ static int lc_pkcs7_verify_pathlen(struct lc_x509_certificate *leaf,
 	 * if the leaf and signer are the same. Otherwise we always have an
 	 * intermediate.
 	 */
-	CKINT(lc_x509_cert_get_skid(leaf, &skid1, &skid1len));
-	CKINT(lc_x509_cert_get_skid(signer, &skid2, &skid2len));
-	if (lc_memcmp_secure(skid1, skid1len, skid2, skid2len) == 0)
+	if (lc_pkcs7_cert_same(leaf, signer))
 		return 0;
 
 	leaf->consumed_pathlen++;
@@ -416,12 +432,22 @@ int lc_pkcs7_verify_sig_chain(struct lc_x509_certificate *certificate_chain,
 					&trusted, trust_store, auth0, auth1));
 
 				/*
-				 * Do not check the pathlen any more because
-				 * we simply resolve the already validated
-				 * certificate with its applied path length
-				 * in the trust store. Thus, it is not a
-				 * separate new level of chain validation.
+				 * The trust store lookup matches identifiers
+				 * the root CA certificate of the message
+				 * declares about itself. If the certificate
+				 * found is this very root CA certificate, the
+				 * lookup only resolves the already validated
+				 * certificate with its applied path length in
+				 * the trust store. Any other certificate is a
+				 * separate new level of chain validation whose
+				 * path length must be checked, as it is used
+				 * as the issuer instead of the root CA
+				 * certificate of the message.
 				 */
+				if (!lc_pkcs7_cert_same(p, trusted)) {
+					CKINT(lc_pkcs7_verify_pathlen_truststore(
+						start_cert, trusted));
+				}
 
 				CKINT_HARDENED(lc_x509_policy_verify_cert(
 					&trusted->pub, x509, 0));
