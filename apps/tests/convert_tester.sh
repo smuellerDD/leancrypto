@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 #
 # Written by Stephan Mueller <smueller@chronox.de>
 #
