@@ -68,18 +68,27 @@ static int aes_aesni_ctr_crypt_iv(const struct lc_sym_state *ctx,
 	LC_FPU_ENABLE;
 
 	while (blocks) {
+		uint64_t until_wrap;
 		size_t todo;
 
 		ctr32 = ptr_to_be32(&iv[12]);
 
-		/* Cipher operation is limited to 32LSB of the counter */
-		ctr32 += (uint32_t)blocks;
-		if (ctr32 < blocks) {
-			/* Do not encrypt more than if it would wrap */
-			todo = blocks - ctr32;
+		/*
+		 * Cipher operation is limited to 32LSB of the counter: do not
+		 * process more blocks in one call than fit before these bits
+		 * wrap. The block count is also clamped as in the OpenSSL
+		 * original, so the number of blocks always fits the 32-bit
+		 * arithmetic regardless of the size of the request.
+		 */
+		until_wrap = LC_AES_CTR32_WRAP - ctr32;
+		todo = blocks;
+		if (todo > LC_AES_CTR32_MAX_BLOCKS)
+			todo = LC_AES_CTR32_MAX_BLOCKS;
+		if (todo >= until_wrap) {
+			todo = (size_t)until_wrap;
 			ctr32 = 0;
 		} else {
-			todo = blocks;
+			ctr32 += (uint32_t)todo;
 		}
 
 		aesni_ctr32_encrypt_blocks(in, out, todo, &ctx->enc_block_ctx,

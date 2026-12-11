@@ -75,6 +75,15 @@ static inline void ctr128_to_ptr(uint8_t *p,
 	be64_to_ptr(p + sizeof(uint64_t), ctr[1]);
 }
 
+/*
+ * The accelerated AES-CTR implementations increment only the 32 least
+ * significant bits of the counter: LC_AES_CTR32_WRAP is the number of counter
+ * values these bits hold, LC_AES_CTR32_MAX_BLOCKS the largest number of blocks
+ * handed to the accelerated code in one call.
+ */
+#define LC_AES_CTR32_WRAP (UINT64_C(1) << 32)
+#define LC_AES_CTR32_MAX_BLOCKS ((size_t)1 << 28)
+
 #ifdef __cplusplus
 }
 #endif
