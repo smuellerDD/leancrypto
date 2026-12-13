@@ -552,6 +552,7 @@ if (host_machine.system() == 'linux'
 endif
 
 if (host_machine.system() == 'linux')
+	add_project_arguments('-Wa,--noexecstack', language : 'c')
 	add_project_link_arguments('-Wl,-z,noexecstack', language : 'c')
 endif
 
