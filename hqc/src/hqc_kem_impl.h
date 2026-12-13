@@ -53,16 +53,16 @@ extern "C" {
  *
  * This KDF is is consistent with SP800-108 rev 1.
  */
-static inline void hqc_ss_kdf(uint8_t *ss, size_t ss_len,
-			      const struct lc_hqc_ct *ct,
-			      const uint8_t hqc_ss[LC_HQC_SHARED_SECRET_BYTES])
+static inline int hqc_ss_kdf(uint8_t *ss, size_t ss_len,
+			     const struct lc_hqc_ct *ct,
+			     const uint8_t hqc_ss[LC_HQC_SHARED_SECRET_BYTES])
 {
 	LC_FIPS_RODATA_SECTION
 	static const uint8_t hqc_ss_label[] = "HQC KEM SS";
 
-	lc_kmac(lc_cshake256, hqc_ss, LC_HQC_SHARED_SECRET_BYTES, hqc_ss_label,
-		sizeof(hqc_ss_label) - 1, (uint8_t *)ct,
-		sizeof(struct lc_hqc_ct), ss, ss_len);
+	return lc_kmac(lc_cshake256, hqc_ss, LC_HQC_SHARED_SECRET_BYTES,
+		       hqc_ss_label, sizeof(hqc_ss_label) - 1, (uint8_t *)ct,
+		       sizeof(struct lc_hqc_ct), ss, ss_len);
 }
 
 static inline int lc_hqc_keypair_impl(
@@ -197,7 +197,7 @@ lc_hqc_enc_kdf_impl(struct lc_hqc_ct *ct, uint8_t *ss, size_t ss_len,
 
 	CKINT(lc_hqc_enc_impl(ct, &hqc_ss, pk, pke_encrypt));
 
-	hqc_ss_kdf(ss, ss_len, ct, hqc_ss.ss);
+	CKINT(hqc_ss_kdf(ss, ss_len, ct, hqc_ss.ss));
 
 out:
 	lc_memset_secure(&hqc_ss, 0, sizeof(hqc_ss));
@@ -318,7 +318,7 @@ static inline int lc_hqc_dec_kdf_impl(
 
 	CKINT(lc_hqc_dec_impl(&hqc_ss, ct, sk, pke_encrypt, pke_decrypt));
 
-	hqc_ss_kdf(ss, ss_len, ct, hqc_ss.ss);
+	CKINT(hqc_ss_kdf(ss, ss_len, ct, hqc_ss.ss));
 
 out:
 	lc_memset_secure(&hqc_ss, 0, sizeof(hqc_ss));

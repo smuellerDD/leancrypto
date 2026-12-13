@@ -195,16 +195,16 @@ static inline void reencrypt(m_t *m, const pad_e_t *e,
  *
  * This KDF is is consistent with SP800-108 rev 1.
  */
-static inline void bike_ss_kdf(uint8_t *ss, size_t ss_len,
-			       const struct lc_bike_ct *ct,
-			       const uint8_t bike_ss[LC_BIKE_SS_BYTES])
+static inline int bike_ss_kdf(uint8_t *ss, size_t ss_len,
+			      const struct lc_bike_ct *ct,
+			      const uint8_t bike_ss[LC_BIKE_SS_BYTES])
 {
 	LC_FIPS_RODATA_SECTION
 	static const uint8_t bike_ss_label[] = "BIKE KEM SS";
 
-	lc_kmac(lc_cshake256, bike_ss, LC_BIKE_SS_BYTES, bike_ss_label,
-		sizeof(bike_ss_label) - 1, (uint8_t *)ct,
-		sizeof(struct lc_bike_ct), ss, ss_len);
+	return lc_kmac(lc_cshake256, bike_ss, LC_BIKE_SS_BYTES, bike_ss_label,
+		       sizeof(bike_ss_label) - 1, (uint8_t *)ct,
+		       sizeof(struct lc_bike_ct), ss, ss_len);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -338,7 +338,7 @@ LC_INTERFACE_FUNCTION(int, lc_bike_enc_kdf, struct lc_bike_ct *ct, uint8_t *ss,
 
 	CKINT(lc_bike_enc(ct, &bike_ss, pk));
 
-	bike_ss_kdf(ss, ss_len, ct, bike_ss.ss);
+	CKINT(bike_ss_kdf(ss, ss_len, ct, bike_ss.ss));
 
 out:
 	lc_memset_secure(&bike_ss, 0, sizeof(bike_ss));
@@ -408,7 +408,7 @@ LC_INTERFACE_FUNCTION(int, lc_bike_dec_kdf, uint8_t *ss, size_t ss_len,
 
 	CKINT(lc_bike_dec(&bike_ss, ct, sk));
 
-	bike_ss_kdf(ss, ss_len, ct, bike_ss.ss);
+	CKINT(bike_ss_kdf(ss, ss_len, ct, bike_ss.ss));
 
 out:
 	lc_memset_secure(&bike_ss, 0, sizeof(bike_ss));
