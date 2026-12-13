@@ -182,15 +182,50 @@ out:
  */
 
 /*
- *  This 16-entry table of pre-computed constants is used by the
- *  GHASH multiplier to improve over a strictly table-free but
- *  significantly slower 128x128 bit multiple within GF(2^128).
+ * Constant-time helpers of the GHASH multiplier.
+ *
+ * The 4-bit multiplier of Shoup indexes the tables HH[] / HL[] and the
+ * reduction table with nibbles that depend on the hash subkey H and on the
+ * intermediate hash value. Such lookups leak the nibbles through the cache.
+ * The helpers below return the same values without a memory access whose
+ * address depends on a secret.
+ *
+ * The table of the multiples of H is linear: the entry for the index
+ * (i ^ j) is the XOR of the entries for i and j. The entry for a nibble is
+ * therefore the XOR of the entries 8, 4, 2 and 1 selected by the bits of
+ * the nibble. The same holds for the 16 reduction constants (0x0000, 0x1c20,
+ * 0x3840, 0x2460, ... 0xb5e0), which are the XOR of 0x1c20 shifted left by
+ * the position of each bit set in the nibble.
  */
-LC_FIPS_RODATA_SECTION
-static const uint64_t last4[16] = { 0x0000, 0x1c20, 0x3840, 0x2460,
-				    0x7080, 0x6ca0, 0x48c0, 0x54e0,
-				    0xe100, 0xfd20, 0xd940, 0xc560,
-				    0x9180, 0x8da0, 0xa9c0, 0xb5e0 };
+static inline uint64_t gcm_ct_mask(uint8_t nibble, unsigned int bit)
+{
+	/* All bits set if the given bit of the nibble is set, otherwise 0 */
+	return (uint64_t)0 - (uint64_t)((nibble >> bit) & 1);
+}
+
+static inline void gcm_ct_htable(const struct lc_gcm_ctx *gcm_ctx,
+				 uint8_t nibble, uint64_t *zh, uint64_t *zl)
+{
+	unsigned int bit;
+
+	for (bit = 0; bit < 4; bit++) {
+		uint64_t mask = gcm_ct_mask(nibble, bit);
+
+		*zh ^= gcm_ctx->HH[1U << bit] & mask;
+		*zl ^= gcm_ctx->HL[1U << bit] & mask;
+	}
+}
+
+static inline uint64_t gcm_ct_last4(uint8_t nibble)
+{
+	uint64_t ret = 0;
+	unsigned int bit;
+
+	for (bit = 0; bit < 4; bit++)
+		ret ^= ((uint64_t)0x1c20 << bit) & gcm_ct_mask(nibble, bit);
+
+	return ret;
+}
 
 /**
  * GHASH
@@ -228,12 +263,10 @@ static void gcm_mult(struct lc_aes_gcm_cryptor *ctx,
 	}
 
 	lo = (uint8_t)(x[15] & 0x0f);
-	//hi = (uint8_t)(x[15] >> 4);
 
-	/* Timecop: see rationale below */
-	unpoison(&lo, sizeof(lo));
-	zh = gcm_ctx->HH[lo];
-	zl = gcm_ctx->HL[lo];
+	zh = 0;
+	zl = 0;
+	gcm_ct_htable(gcm_ctx, lo, &zh, &zl);
 
 	for (i = 15; i >= 0; i--) {
 		lo = (x[i] & 0x0f);
@@ -244,65 +277,21 @@ static void gcm_mult(struct lc_aes_gcm_cryptor *ctx,
 			zl = (zh << 60) | (zl >> 4);
 			zh = (zh >> 4);
 
-			/* Timecop: see rationale below */
-			unpoison(&rem, sizeof(rem));
-			zh ^= last4[rem] << 48;
-			unpoison(&lo, sizeof(lo));
-			zh ^= gcm_ctx->HH[lo];
-			zl ^= gcm_ctx->HL[lo];
+			zh ^= gcm_ct_last4(rem) << 48;
+			gcm_ct_htable(gcm_ctx, lo, &zh, &zl);
 		}
 		rem = (uint8_t)(zl & 0x0f);
 		zl = (zh << 60) | (zl >> 4);
 		zh = (zh >> 4);
 
 		/*
-		 * Timecop: this table lookup implies a side channel that
-		 * depends on the key. Implementing GCM without side channel
-		 * is not fully achieved here. Even the OpenSSL code that
-		 * implements the same concept as this one here writes in
-		 * crypto/modes/gcm128.c:
-		 *
-		 * """
-		 * Even though permitted values for TABLE_BITS are 8, 4 and 1, it should
-		 * never be set to 8. 8 is effectively reserved for testing purposes.
-		 * TABLE_BITS>1 are lookup-table-driven implementations referred to as
-		 * "Shoup's" in GCM specification. In other words OpenSSL does not cover
-		 * whole spectrum of possible table driven implementations. Why? In
-		 * non-"Shoup's" case memory access pattern is segmented in such manner,
-		 * that it's trivial to see that cache timing information can reveal
-		 * fair portion of intermediate hash value. Given that ciphertext is
-		 * always available to attacker, it's possible for him to attempt to
-		 * deduce secret parameter H and if successful, tamper with messages
-		 * [which is nothing but trivial in CTR mode]. In "Shoup's" case it's
-		 * not as trivial, but there is no reason to believe that it's resistant
-		 * to cache-timing attack. And the thing about "8-bit" implementation is
-		 * that it consumes 16 (sixteen) times more memory, 4KB per individual
-		 * key + 1KB shared. Well, on pros side it should be twice as fast as
-		 * "4-bit" version. And for gcc-generated x86[_64] code, "8-bit" version
-		 * was observed to run ~75% faster, closer to 100% for commercial
-		 * compilers... Yet "4-bit" procedure is preferred, because it's
-		 * believed to provide better security-performance balance and adequate
-		 * all-round performance. "All-round" refers to things like:
-		 *
-		 * - shorter setup time effectively improves overall timing for
-		 *   handling short messages;
-		 * - larger table allocation can become unbearable because of VM
-		 *   subsystem penalties (for example on Windows large enough free
-		 *   results in VM working set trimming, meaning that consequent
-		 *   malloc would immediately incur working set expansion);
-		 * - larger table has larger cache footprint, which can affect
-		 *   performance of other code paths (not necessarily even from same
-		 *   thread in Hyper-Threading world);
-		 * """"
-		 *
-		 * Due to this statement, the lookup is exempted from the
-		 * Timecop.
+		 * The nibbles rem, lo and hi depend on the hash subkey and on
+		 * the intermediate hash value. They are processed without
+		 * secret-dependent memory accesses, so there is no exemption
+		 * from Timecop here.
 		 */
-		unpoison(&rem, sizeof(rem));
-		zh ^= (uint64_t)last4[rem] << 48;
-		unpoison(&hi, sizeof(hi));
-		zh ^= gcm_ctx->HH[hi];
-		zl ^= gcm_ctx->HL[hi];
+		zh ^= gcm_ct_last4(rem) << 48;
+		gcm_ct_htable(gcm_ctx, hi, &zh, &zl);
 	}
 	be64_to_ptr(output, zh);
 	be64_to_ptr(output + 8, zl);
@@ -345,6 +334,12 @@ static int gcm_setkey(struct lc_aes_gcm_cryptor *ctx, const uint8_t *key,
 
 	H[0] = ptr_to_be64(h);
 	H[1] = ptr_to_be64(h + 8);
+
+	/*
+	 * Timecop: the hash subkey is sensitive. All values derived from it
+	 * (the tables and the intermediate hash value) are tracked.
+	 */
+	poison(H, sizeof(H));
 
 	/* Accelerated GCM init */
 #ifdef LC_HOST_AARCH64
