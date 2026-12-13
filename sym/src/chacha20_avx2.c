@@ -57,9 +57,7 @@ static int cc20_crypt_avx2(struct lc_sym_state *ctx, const uint8_t *in,
 			todo = blocks * LC_CC20_BLOCK_SIZE;
 		}
 
-		LC_FPU_ENABLE;
 		ret = cc20_crypt_bytes_avx2(ctx->key.u, in, out, todo);
-		LC_FPU_DISABLE;
 
 		if (ret) {
 			lc_memset_secure(out, 0, len);
@@ -72,10 +70,8 @@ static int cc20_crypt_avx2(struct lc_sym_state *ctx, const uint8_t *in,
 	}
 
 	if (len) {
-		LC_FPU_ENABLE;
 		ret = cc20_crypt_bytes_avx2(ctx->key.u, NULL, ctx->keystream.b,
 					    LC_CC20_BLOCK_SIZE);
-		LC_FPU_DISABLE;
 
 		if (ret) {
 			lc_memset_secure(out, 0, len);
