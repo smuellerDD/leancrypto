@@ -122,6 +122,12 @@ int cc20_crypt_bytes_avx512(uint32_t *state, const uint8_t *in, uint8_t *out,
 #endif
 	LC_DECLARE_MEM(ws, struct workspace, 64);
 
+	/*
+	 * Enter the FPU section only after the workspace is allocated: in
+	 * kernel builds LC_DECLARE_MEM may sleep.
+	 */
+	LC_FPU_ENABLE;
+
 	ws->state0 = _mm512_broadcast_i32x4(
 		_mm_set_epi32(1797285236, 2036477234, 857760878,
 			      1634760805)); //"expand 32-byte k"
@@ -979,6 +985,7 @@ int cc20_crypt_bytes_avx512(uint32_t *state, const uint8_t *in, uint8_t *out,
 	}
 
 out:
+	LC_FPU_DISABLE;
 	LC_RELEASE_MEM(ws);
 	return 0;
 }
