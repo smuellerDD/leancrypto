@@ -810,6 +810,17 @@ SYM_FUNC_ENTER(ChaCha20_ctr32)
 	bne	.Loop_tail
 
 .Ldone:
+	@ clear the key material and keystream left in the frame
+	mov	r0,#0
+	mov	r1,#0
+	mov	r2,#0
+	mov	r3,#0
+	mov	r12,sp
+	mov	r14,#8
+.Lclear_frame:
+	stmia	r12!,{r0,r1,r2,r3}
+	subs	r14,r14,#1
+	bne	.Lclear_frame
 	add	sp,sp,#4*(32+3)
 .Lno_data:
 	ldmia	sp!,{r4,r5,r6,r7,r8,r9,r10,r11,pc}
@@ -1321,6 +1332,12 @@ SYM_FUNC_ENTER(ChaCha20_neon)
 	str	r11, [sp,#4*(20+16+15)]
 	add	r11,sp,#4*(20)
 	vst1.32	{q0,q1},[r11]!		@ copy key
+	vmov.i32	q8,#0
+	vmov.i32	q9,#0
+	vmov.i32	q10,#0
+	vmov.i32	q11,#0
+	@ clear the key material left below the integer-only frame
+	vstmia	sp,{d16,d17,d18,d19,d20,d21,d22,d23}
 	add	sp,sp,#4*(20)			@ switch frame
 	vst1.32	{q2,q3},[r11]
 	mov	r11,#10
@@ -1487,6 +1504,14 @@ SYM_FUNC_ENTER(ChaCha20_neon)
 	bne	.Loop_tail_neon
 
 .Ldone_neon:
+	@ clear the key material and keystream left in the frame
+	vmov.i32	q0,#0
+	vmov.i32	q1,#0
+	mov	r12,sp
+	vst1.32	{q0,q1},[r12]!
+	vst1.32	{q0,q1},[r12]!
+	vst1.32	{q0,q1},[r12]!
+	vst1.32	{q0,q1},[r12]!
 	add	sp,sp,#4*(32+4)
 	vldmia	sp,{d8,d9,d10,d11,d12,d13,d14,d15}
 	add	sp,sp,#4*(16+3)
