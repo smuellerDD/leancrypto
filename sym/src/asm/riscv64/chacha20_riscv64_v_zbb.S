@@ -535,6 +535,15 @@ SYM_FUNC_ENTER(ChaCha20_riscv64_v_zbb)
 
     bnez a2, .Lblock_loop
 
+    # clear the keystream block left on the stack
+    sd zero, 0(sp)
+    sd zero, 8(sp)
+    sd zero, 16(sp)
+    sd zero, 24(sp)
+    sd zero, 32(sp)
+    sd zero, 40(sp)
+    sd zero, 48(sp)
+    sd zero, 56(sp)
     addi sp, sp, 64
     ld s0, 0(sp)
     ld s1, 8(sp)
