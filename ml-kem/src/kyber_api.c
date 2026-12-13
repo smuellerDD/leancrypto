@@ -1448,7 +1448,7 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x25519_sk_load,
 		      const uint8_t *kyber_src_key, size_t kyber_src_key_len,
 		      const uint8_t *x25519_src_key, size_t x25519_src_key_len)
 {
-	if (!sk || !kyber_src_key_len || !x25519_src_key_len ||
+	if (!sk || !kyber_src_key || !x25519_src_key ||
 	    kyber_src_key_len == 0 ||
 	    x25519_src_key_len != LC_X25519_SECRETKEYBYTES) {
 		return -EINVAL;
@@ -1492,7 +1492,7 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x25519_pk_load,
 		      const uint8_t *kyber_src_key, size_t kyber_src_key_len,
 		      const uint8_t *x25519_src_key, size_t x25519_src_key_len)
 {
-	if (!pk || !kyber_src_key_len || !x25519_src_key_len ||
+	if (!pk || !kyber_src_key || !x25519_src_key ||
 	    kyber_src_key_len == 0 ||
 	    x25519_src_key_len != LC_X25519_PUBLICKEYBYTES) {
 		return -EINVAL;
@@ -1534,7 +1534,7 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x25519_ct_load,
 		      const uint8_t *x25519_rem_pub_key,
 		      size_t x25519_rem_pub_len)
 {
-	if (!ct || !kyber_src_ct_len || !x25519_rem_pub_len ||
+	if (!ct || !kyber_src_ct || !x25519_rem_pub_key ||
 	    kyber_src_ct_len == 0 ||
 	    x25519_rem_pub_len != LC_X25519_PUBLICKEYBYTES) {
 		return -EINVAL;
@@ -1578,7 +1578,7 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x25519_ss_load,
 		      const uint8_t *kyber_src_ss, size_t kyber_src_ss_len,
 		      const uint8_t *x25519_ss, size_t x25519_ss_len)
 {
-	if (!ss || !kyber_src_ss_len || !x25519_ss_len ||
+	if (!ss || !kyber_src_ss || !x25519_ss ||
 	    kyber_src_ss_len == 0 || x25519_ss_len != LC_X25519_SSBYTES) {
 		return -EINVAL;
 #ifdef LC_KYBER_1024_ENABLED
@@ -2689,7 +2689,7 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x448_sk_load, struct lc_kyber_x448_sk *sk,
 		      const uint8_t *kyber_src_key, size_t kyber_src_key_len,
 		      const uint8_t *x448_src_key, size_t x448_src_key_len)
 {
-	if (!sk || !kyber_src_key_len || !x448_src_key_len ||
+	if (!sk || !kyber_src_key || !x448_src_key ||
 	    kyber_src_key_len == 0 ||
 	    x448_src_key_len != LC_X448_SECRETKEYBYTES) {
 		return -EINVAL;
@@ -2732,7 +2732,7 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x448_pk_load, struct lc_kyber_x448_pk *pk,
 		      const uint8_t *kyber_src_key, size_t kyber_src_key_len,
 		      const uint8_t *x448_src_key, size_t x448_src_key_len)
 {
-	if (!pk || !kyber_src_key_len || !x448_src_key_len ||
+	if (!pk || !kyber_src_key || !x448_src_key ||
 	    kyber_src_key_len == 0 ||
 	    x448_src_key_len != LC_X448_PUBLICKEYBYTES) {
 		return -EINVAL;
@@ -2772,7 +2772,7 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x448_ct_load, struct lc_kyber_x448_ct *ct,
 		      const uint8_t *kyber_src_ct, size_t kyber_src_ct_len,
 		      const uint8_t *x448_rem_pub_key, size_t x448_rem_pub_len)
 {
-	if (!ct || !kyber_src_ct_len || !x448_rem_pub_len ||
+	if (!ct || !kyber_src_ct || !x448_rem_pub_key ||
 	    kyber_src_ct_len == 0 ||
 	    x448_rem_pub_len != LC_X448_PUBLICKEYBYTES) {
 		return -EINVAL;
@@ -2812,7 +2812,7 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x448_ss_load, struct lc_kyber_x448_ss *ss,
 		      const uint8_t *kyber_src_ss, size_t kyber_src_ss_len,
 		      const uint8_t *x448_ss, size_t x448_ss_len)
 {
-	if (!ss || !kyber_src_ss_len || !x448_ss_len || kyber_src_ss_len == 0 ||
+	if (!ss || !kyber_src_ss || !x448_ss || kyber_src_ss_len == 0 ||
 	    x448_ss_len != LC_X448_SSBYTES) {
 		return -EINVAL;
 #ifdef LC_KYBER_1024_ENABLED
