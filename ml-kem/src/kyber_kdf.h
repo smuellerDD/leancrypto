@@ -91,11 +91,10 @@ static inline int kyber_kdf3(const uint8_t *in, size_t inlen,
 			   sizeof(kyber_ss_label) - 1));
 	lc_kmac_update(kmac_ctx, in2, inlen2);
 	lc_kmac_update(kmac_ctx, in3, inlen3);
-	lc_kmac_final(kmac_ctx, out, outlen);
-
-	lc_kmac_zero(kmac_ctx);
+	CKINT(lc_kmac_final(kmac_ctx, out, outlen));
 
 out:
+	lc_kmac_zero(kmac_ctx);
 	return ret;
 }
 
@@ -136,11 +135,10 @@ static inline int kyber_kdf4(const uint8_t *in, size_t inlen,
 	lc_kmac_update(kmac_ctx, in2, inlen2);
 	lc_kmac_update(kmac_ctx, in3, inlen3);
 	lc_kmac_update(kmac_ctx, in4, inlen4);
-	lc_kmac_final(kmac_ctx, out, outlen);
-
-	lc_kmac_zero(kmac_ctx);
+	CKINT(lc_kmac_final(kmac_ctx, out, outlen));
 
 out:
+	lc_kmac_zero(kmac_ctx);
 	return ret;
 }
 
