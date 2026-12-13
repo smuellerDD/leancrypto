@@ -278,7 +278,7 @@ out:
 	 * secret, it should not reveal anything about the unsuccessful
 	 * shared secret calculation.
 	 */
-	if (ret)
+	if (ret && ss)
 		lc_rng_generate(lc_seeded_rng, NULL, 0, ss->ss, sizeof(ss->ss));
 	return ret;
 }
