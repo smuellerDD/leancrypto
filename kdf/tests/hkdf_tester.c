@@ -198,6 +198,30 @@ static int hkdf_tester(void)
 	}
 	lc_hkdf_zero(hkdf);
 
+	/* Expand without a PRK is refused and leaves the output untouched */
+	memset(act, 0xa5, sizeof(act));
+	if (lc_hkdf_expand(hkdf, info, sizeof(info), act, sizeof(act)) !=
+	    -EINVAL) {
+		printf("HKDF expand without extract not refused\n");
+		ret++;
+	}
+	for (i = 0; i < sizeof(act); i++) {
+		if (act[i] != 0xa5) {
+			printf("HKDF expand without extract wrote output\n");
+			ret++;
+			break;
+		}
+	}
+
+	if (lc_hkdf_alloc(lc_sha256, &hkdf_heap))
+		return 1;
+	if (lc_hkdf_expand(hkdf_heap, info, sizeof(info), act, sizeof(act)) !=
+	    -EINVAL) {
+		printf("HKDF expand on new heap context not refused\n");
+		ret++;
+	}
+	lc_hkdf_zero_free(hkdf_heap);
+
 	return ret;
 }
 #pragma GCC diagnostic pop

@@ -131,6 +131,7 @@ LC_INTERFACE_FUNCTION(int, lc_kdf_dpi_generate, struct lc_hmac_ctx *hmac_ctx,
 			memcpy(dst, tmp, dlen);
 			unpoison(dst, dlen);
 			lc_memset_secure(tmp, 0, sizeof(tmp));
+			lc_hmac_reinit(hmac_ctx);
 
 			goto out;
 		} else {

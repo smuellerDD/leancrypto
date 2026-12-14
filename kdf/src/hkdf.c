@@ -314,8 +314,12 @@ LC_INTERFACE_FUNCTION(int, lc_hkdf_expand_prk, struct lc_hkdf_ctx *hkdf_ctx,
 {
 	int ret = 0;
 
-	if (prk)
+	if (prk) {
+		hkdf_selftest();
+		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_HKDF);
+
 		CKINT(lc_hkdf_init_expand(hkdf_ctx, prk, prk_len));
+	}
 
 	CKINT(lc_hkdf_expand(hkdf_ctx, info, infolen, dst, dlen));
 
@@ -363,7 +367,8 @@ LC_INTERFACE_FUNCTION(void, lc_hkdf_zero, struct lc_hkdf_ctx *hkdf_ctx)
 	 */
 	lc_hmac_zero(&hkdf_ctx->hmac_ctx);
 	lc_memset_secure(hkdf_ctx->partial, 0, LC_SHA_MAX_SIZE_DIGEST);
-	hkdf_ctx->ctr = 0x01;
+	/* No PRK is loaded: expand is refused until extract or expand_prk */
+	hkdf_ctx->ctr = 0;
 	hkdf_ctx->rng_initialized = 0;
 	hkdf_ctx->partial_ptr = LC_SHA_MAX_SIZE_DIGEST;
 }

@@ -76,6 +76,8 @@ static int kdf_fb_tester(void)
 					  0x35, 0xb0 };
 	static const uint8_t exp2[] = { 0xaa };
 	uint8_t act2[sizeof(exp2)];
+	unsigned int i;
+	LC_HMAC_CTX_ON_STACK(hmac_ctx, lc_sha256);
 
 	if (lc_kdf_fb(lc_sha256, key, sizeof(key), iv, sizeof(iv), label,
 		      sizeof(label), act, sizeof(act))) {
@@ -92,6 +94,26 @@ static int kdf_fb_tester(void)
 	}
 
 	ret += lc_compare(act2, exp2, sizeof(exp2), "FB KDF SHA-256");
+
+	/*
+	 * Every generate call starts at counter 1, also after a call that
+	 * ended in a partial block.
+	 */
+	if (lc_kdf_fb_init(hmac_ctx, key2, sizeof(key2))) {
+		printf("FB KDF init failed\n");
+		return 1;
+	}
+	for (i = 0; i < 2; i++) {
+		if (lc_kdf_fb_generate(hmac_ctx, iv2, sizeof(iv2), label2,
+				       sizeof(label2), act2, sizeof(act2))) {
+			printf("FB KDF generate failed\n");
+			lc_hmac_zero(hmac_ctx);
+			return 1;
+		}
+		ret += lc_compare(act2, exp2, sizeof(exp2),
+				  "FB KDF SHA-256 repeated generate");
+	}
+	lc_hmac_zero(hmac_ctx);
 
 	return ret;
 }
