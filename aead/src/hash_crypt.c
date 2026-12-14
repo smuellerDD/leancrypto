@@ -393,7 +393,7 @@ static void lc_hc_zero(void *state)
 
 	/* Zeroize the key stream */
 	hc->keystream_ptr = 0;
-	memset(hc->keystream, 0, sizeof(hc->keystream));
+	lc_memset_secure(hc->keystream, 0, sizeof(hc->keystream));
 }
 
 LC_INTERFACE_FUNCTION(int, lc_hc_alloc, const struct lc_hash *hash,
