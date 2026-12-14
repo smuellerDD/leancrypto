@@ -25,6 +25,7 @@
 #include "lc_hash_crypt.h"
 #include "lc_memcmp_secure.h"
 #include "math_helper.h"
+#include "hmac_internal.h"
 #include "ret_checkers.h"
 #include "visibility.h"
 #include "xor.h"
@@ -247,6 +248,7 @@ static int lc_hc_encrypt_tag(void *state, uint8_t *tag, size_t taglen)
 	struct lc_hc_cryptor *hc = state;
 	struct lc_hmac_ctx *auth_ctx;
 	size_t digestsize;
+	int ret;
 
 	if (taglen < 8)
 		return -EINVAL;
@@ -261,14 +263,18 @@ static int lc_hc_encrypt_tag(void *state, uint8_t *tag, size_t taglen)
 	if (taglen < digestsize) {
 		uint8_t tmp[LC_SHA_MAX_SIZE_DIGEST];
 
-		lc_hmac_final(auth_ctx, tmp);
-		memcpy(tag, tmp, taglen);
+		ret = lc_hmac_final_internal(auth_ctx, tmp);
+		if (ret)
+			lc_memset_secure(tag, 0, taglen);
+		else
+			memcpy(tag, tmp, taglen);
 		lc_memset_secure(tmp, 0, sizeof(tmp));
 	} else {
-		lc_hmac_final(auth_ctx, tag);
+		/* Zero-fills the tag on error. */
+		ret = lc_hmac_final_internal(auth_ctx, tag);
 	}
 
-	return 0;
+	return ret;
 }
 
 static int lc_hc_encrypt(void *state, const uint8_t *plaintext,

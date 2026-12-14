@@ -18,6 +18,7 @@
  */
 
 #include "conv_be_le.h"
+#include "hmac_internal.h"
 #include "lc_hmac.h"
 #include "lc_hotp.h"
 #include "lc_sha256.h"
@@ -55,7 +56,10 @@ LC_INTERFACE_FUNCTION(void, lc_hotp, const uint8_t *hmac_key,
 	if (lc_hmac_init(ctx256, hmac_key, hmac_key_len))
 		goto out;
 	lc_hmac_update(ctx256, (uint8_t *)&counter, sizeof(counter));
-	lc_hmac_final(ctx256, md);
+	if (lc_hmac_final_internal(ctx256, md)) {
+		lc_hmac_zero(ctx256);
+		goto out;
+	}
 	lc_hmac_zero(ctx256);
 
 	/* DT */

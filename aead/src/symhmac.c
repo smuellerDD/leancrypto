@@ -27,6 +27,7 @@
 #include "lc_symhmac.h"
 #include "lc_sha512.h"
 #include "math_helper.h"
+#include "hmac_internal.h"
 #include "ret_checkers.h"
 #include "visibility.h"
 
@@ -243,21 +244,26 @@ static int lc_sh_encrypt_tag(void *state, uint8_t *tag, size_t taglen)
 	struct lc_sh_cryptor *sh = state;
 	struct lc_hmac_ctx *auth_ctx = &sh->auth_ctx;
 	uint8_t tmptag[LC_SHA_MAX_SIZE_DIGEST];
+	int ret;
 
 	if (taglen < 8)
 		return -EINVAL;
 
 	/* Generate authentication tag */
-	lc_hmac_final(auth_ctx, tmptag);
+	ret = lc_hmac_final_internal(auth_ctx, tmptag);
+	if (ret) {
+		lc_memset_secure(tag, 0, taglen);
+		goto out;
+	}
 
 	if (taglen < LC_SHA_MAX_SIZE_DIGEST)
 		memcpy(tag, tmptag, taglen);
 	else
 		memcpy(tag, tmptag, LC_SHA_MAX_SIZE_DIGEST);
 
+out:
 	lc_memset_secure(tmptag, 0, sizeof(tmptag));
-
-	return 0;
+	return ret;
 }
 
 static int lc_sh_decrypt_authenticate(void *state, const uint8_t *tag,

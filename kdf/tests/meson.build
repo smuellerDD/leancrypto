@@ -42,3 +42,20 @@ if get_option('pbkdf2').enabled()
 				   )
 	test('KDF PBKDF2', pbkdf2_tester, suite: regression)
 endif
+
+if (get_option('sha2-256').enabled() and get_option('hkdf').enabled() and
+    get_option('kdf_ctr').enabled() and get_option('kdf_fb').enabled() and
+    get_option('kdf_dpi').enabled())
+	# Static library: the tester calls the internal alg_status_set_result.
+	kdf_final_err_tester = executable('kdf_final_err_tester',
+					  [ 'kdf_final_err_tester.c' ],
+					  include_directories: [
+						include_dirs,
+						include_internal_dirs
+					  ],
+					  dependencies: leancrypto_static_lib
+					 )
+	test('KDF final error', kdf_final_err_tester,
+	     suite: regression,
+	     should_fail: fips140_negative_expect_fail)
+endif
