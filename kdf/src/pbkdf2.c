@@ -99,7 +99,8 @@ static int lc_pbkdf2_nocheck(const struct lc_hash *hash, const uint8_t *pw,
 			     size_t pwlen, const uint8_t *salt, size_t saltlen,
 			     const uint32_t count, uint8_t *key, size_t keylen)
 {
-	size_t h = 0;
+	uint8_t *orig_key = key;
+	size_t h = 0, orig_keylen = keylen;
 	uint32_t i = 1;
 #define MAX_DIGESTSIZE 64
 	uint8_t u[LC_SHA_MAX_SIZE_DIGEST] __align(sizeof(uint64_t));
@@ -128,7 +129,7 @@ static int lc_pbkdf2_nocheck(const struct lc_hash *hash, const uint8_t *pw,
 			if (j)
 				lc_hmac_update(hmac_ctx, u, h);
 
-			lc_hmac_final(hmac_ctx, u);
+			CKINT(lc_hmac_final_internal(hmac_ctx, u));
 			lc_hmac_reinit(hmac_ctx);
 
 			xor_64(key, u, keylen < h ? keylen : h);
@@ -144,6 +145,9 @@ static int lc_pbkdf2_nocheck(const struct lc_hash *hash, const uint8_t *pw,
 	}
 
 out:
+	/* No partial key material is returned on error. */
+	if (ret)
+		lc_memset_secure(orig_key, 0, orig_keylen);
 	lc_memset_secure(u, 0, h);
 	lc_hmac_zero(hmac_ctx);
 

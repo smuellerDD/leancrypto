@@ -163,7 +163,7 @@ static int lc_hkdf_extract_nocheck(struct lc_hkdf_ctx *hkdf_ctx,
 	}
 
 	lc_hmac_update(hmac_ctx, ikm, ikmlen);
-	lc_hmac_final(hmac_ctx, prk_ptr);
+	CKINT(lc_hmac_final_internal(hmac_ctx, prk_ptr));
 
 	CKINT(lc_hkdf_init_expand(hkdf_ctx, prk_ptr, prk_len));
 
@@ -201,7 +201,9 @@ static int hkdf_expand_internal(struct lc_hkdf_ctx *hkdf_ctx,
 				uint8_t *dst, size_t dlen)
 {
 	struct lc_hmac_ctx *hmac_ctx = &hkdf_ctx->hmac_ctx;
-	size_t h;
+	uint8_t *orig_dst = dst;
+	size_t h, orig_dlen = dlen;
+	int ret = 0;
 
 	h = lc_hmac_macsize(hmac_ctx);
 
@@ -224,7 +226,8 @@ static int hkdf_expand_internal(struct lc_hkdf_ctx *hkdf_ctx,
 		lc_hmac_update(hmac_ctx, &hkdf_ctx->ctr, 1);
 
 		if (dlen < h) {
-			lc_hmac_final(hmac_ctx, hkdf_ctx->partial);
+			CKINT(lc_hmac_final_internal(hmac_ctx,
+						     hkdf_ctx->partial));
 
 			/* Prepare it for subsequent calls if needed */
 			lc_hmac_reinit(hmac_ctx);
@@ -236,7 +239,7 @@ static int hkdf_expand_internal(struct lc_hkdf_ctx *hkdf_ctx,
 
 			goto out;
 		} else {
-			lc_hmac_final(hmac_ctx, dst);
+			CKINT(lc_hmac_final_internal(hmac_ctx, dst));
 			unpoison(dst, h);
 
 			/* Prepare for next round */
@@ -250,7 +253,10 @@ static int hkdf_expand_internal(struct lc_hkdf_ctx *hkdf_ctx,
 	}
 
 out:
-	return 0;
+	/* No partial key material is returned on error. */
+	if (ret)
+		lc_memset_secure(orig_dst, 0, orig_dlen);
+	return ret;
 }
 
 /*
@@ -266,7 +272,8 @@ LC_INTERFACE_FUNCTION(int, lc_hkdf_expand, struct lc_hkdf_ctx *hkdf_ctx,
 		      size_t dlen)
 {
 	struct lc_hmac_ctx *hmac_ctx;
-	size_t h;
+	uint8_t *orig_dst = dst;
+	size_t h, orig_dlen = dlen;
 	int ret;
 
 	CKNULL(hkdf_ctx, -EINVAL);
@@ -305,6 +312,9 @@ LC_INTERFACE_FUNCTION(int, lc_hkdf_expand, struct lc_hkdf_ctx *hkdf_ctx,
 	}
 
 out:
+	/* Also clear the rest of a previous block returned by this call. */
+	if (ret && orig_dst)
+		lc_memset_secure(orig_dst, 0, orig_dlen);
 	return ret;
 }
 

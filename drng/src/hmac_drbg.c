@@ -21,6 +21,7 @@
 #include "alignment.h"
 #include "compare.h"
 #include "fips_mode.h"
+#include "hmac_internal.h"
 #include "lc_hmac_drbg_sha512.h"
 #include "math_helper.h"
 #include "ret_checkers.h"
@@ -197,9 +198,8 @@ static int drbg_hmac(struct lc_drbg_hmac_state *drbg, uint8_t *key,
 		return ret;
 	for (; in != NULL; in = in->next)
 		lc_hmac_update(&drbg->hmac_ctx, in->buf, in->len);
-	lc_hmac_final(&drbg->hmac_ctx, outval);
 
-	return 0;
+	return lc_hmac_final_internal(&drbg->hmac_ctx, outval);
 }
 
 /******************************************************************
@@ -252,6 +252,8 @@ static int drbg_hmac_generate_internal(struct lc_drbg_hmac_state *drbg,
 				       struct lc_drbg_string *addtl)
 {
 	struct lc_drbg_string data;
+	uint8_t *orig_buf = buf;
+	size_t orig_buflen = buflen;
 	int ret = 0;
 
 	/* 10.1.2.5 step 2 */
@@ -289,6 +291,9 @@ static int drbg_hmac_generate_internal(struct lc_drbg_hmac_state *drbg,
 	}
 
 out:
+	/* No partial random data is returned on error. */
+	if (ret)
+		lc_memset_secure(orig_buf, 0, orig_buflen);
 	return ret;
 }
 

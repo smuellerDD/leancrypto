@@ -23,6 +23,7 @@
 #include "ext_headers_internal.h"
 #include "fips_mode.h"
 #include "hash_common.h"
+#include "hmac_internal.h"
 #include "lc_hmac.h"
 #include "lc_kdf_fb.h"
 #include "lc_memset_secure.h"
@@ -90,8 +91,10 @@ LC_INTERFACE_FUNCTION(int, lc_kdf_fb_generate, struct lc_hmac_ctx *hmac_ctx,
 		      const uint8_t *iv, size_t ivlen, const uint8_t *label,
 		      size_t labellen, uint8_t *dst, size_t dlen)
 {
-	size_t h;
+	uint8_t *orig_dst = dst;
+	size_t h, orig_dlen = dlen;
 	uint32_t i = 1;
+	int ret = 0;
 
 	if (!hmac_ctx)
 		return -EINVAL;
@@ -126,14 +129,16 @@ LC_INTERFACE_FUNCTION(int, lc_kdf_fb_generate, struct lc_hmac_ctx *hmac_ctx,
 		if (dlen < h) {
 			uint8_t tmp[LC_SHA_MAX_SIZE_DIGEST];
 
-			lc_hmac_final(hmac_ctx, tmp);
-			memcpy(dst, tmp, dlen);
-			unpoison(dst, dlen);
+			ret = lc_hmac_final_internal(hmac_ctx, tmp);
+			if (!ret) {
+				memcpy(dst, tmp, dlen);
+				unpoison(dst, dlen);
+			}
 			lc_memset_secure(tmp, 0, sizeof(tmp));
 
 			goto out;
 		} else {
-			lc_hmac_final(hmac_ctx, dst);
+			CKINT(lc_hmac_final_internal(hmac_ctx, dst));
 			unpoison(dst, h);
 			lc_hmac_reinit(hmac_ctx);
 
@@ -144,7 +149,10 @@ LC_INTERFACE_FUNCTION(int, lc_kdf_fb_generate, struct lc_hmac_ctx *hmac_ctx,
 	}
 
 out:
-	return 0;
+	/* No partial key material is returned on error. */
+	if (ret)
+		lc_memset_secure(orig_dst, 0, orig_dlen);
+	return ret;
 }
 
 static int lc_kdf_fb_init_nocheck(struct lc_hmac_ctx *hmac_ctx,
