@@ -52,6 +52,10 @@ int lc_kdf_dpi_init(struct lc_hmac_ctx *hmac_ctx, const uint8_t *key,
  * @brief Key-based Key Derivation in Double-Pipeline Mode - SP800-108 -
  *	  data generation
  *
+ * Every call derives the output from the start (counter 1), so calling it
+ * again with the same inputs returns the same bytes. Request the complete
+ * output in one call.
+ *
  * @param [in] hmac_ctx Cipher handle for the operation. This call expects
  *			the caller to hand in a HMAC cipher handle that has
  *			been initialized with hkdf_extract.

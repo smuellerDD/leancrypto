@@ -133,11 +133,12 @@ static int lc_kdf_ctr_generate_internal(struct lc_hmac_ctx *hmac_ctx,
 			memcpy(dst, tmp, dlen);
 			unpoison(dst, dlen);
 			lc_memset_secure(tmp, 0, sizeof(tmp));
+			lc_hmac_reinit(hmac_ctx);
 
 			/*
-			 * Increment counter in case the generate function is
-			 * called again with the same context to ensure
-			 * it continues from an updated counter.
+			 * Increment the counter for the KDF CTR RNG, which
+			 * keeps it between calls. lc_kdf_ctr_generate starts
+			 * every call at counter 1.
 			 */
 			i++;
 

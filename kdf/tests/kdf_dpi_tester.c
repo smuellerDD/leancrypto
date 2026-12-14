@@ -67,6 +67,8 @@ static int kdf_dpi_tester(void)
 	static const uint8_t exp2[] = { 0x34, 0x22, 0x68, 0x3b, 0x2d,
 					0x4b, 0xed, 0x1a, 0x05 };
 	uint8_t act2[sizeof(exp2)];
+	unsigned int i;
+	LC_HMAC_CTX_ON_STACK(hmac_ctx, lc_sha256);
 
 	if (lc_kdf_dpi(lc_sha256, key, sizeof(key), label, sizeof(label), act,
 		       sizeof(act))) {
@@ -83,6 +85,26 @@ static int kdf_dpi_tester(void)
 	}
 
 	ret += lc_compare(act2, exp2, sizeof(exp2), "DPI KDF SHA-256");
+
+	/*
+	 * Every generate call starts at counter 1, also after a call that
+	 * ended in a partial block.
+	 */
+	if (lc_kdf_dpi_init(hmac_ctx, key2, sizeof(key2))) {
+		printf("DPI KDF init failed\n");
+		return 1;
+	}
+	for (i = 0; i < 2; i++) {
+		if (lc_kdf_dpi_generate(hmac_ctx, label2, sizeof(label2), act2,
+					sizeof(act2))) {
+			printf("DPI KDF generate failed\n");
+			lc_hmac_zero(hmac_ctx);
+			return 1;
+		}
+		ret += lc_compare(act2, exp2, sizeof(exp2),
+				  "DPI KDF SHA-256 repeated generate");
+	}
+	lc_hmac_zero(hmac_ctx);
 
 	return ret;
 }

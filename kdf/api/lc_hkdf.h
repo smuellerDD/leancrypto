@@ -110,6 +110,10 @@ int lc_hkdf_extract_prk(struct lc_hkdf_ctx *hkdf_ctx, const uint8_t *ikm,
  * This call is allowed to be invoked multiple times to generate more
  * output data.
  *
+ * The call returns -EINVAL without output when no PRK is loaded, i.e. when
+ * neither an extract nor \p lc_hkdf_expand_prk with a PRK ran since the
+ * context was allocated or zeroized.
+ *
  * @param [in] hkdf_ctx Cipher handle for the operation. This call expects
  *			the caller to hand in a HMAC cipher handle that has
  *			been initialized with hkdf_extract.

@@ -107,12 +107,32 @@ static int kdf_ctr_tester(void)
 	};
 	uint8_t act2[sizeof(exp2)];
 	LC_CTR_KDF_DRNG_CTX_ON_STACK(ctr_kdf_rng, lc_sha256);
+	LC_HMAC_CTX_ON_STACK(hmac_ctx, lc_sha256);
 
 	CKINT_LOG(lc_kdf_ctr(lc_sha256, key, sizeof(key), label, sizeof(label),
 			     act, sizeof(act)),
 		  "CTR KDF failed\n");
 
 	ret = lc_compare(act, exp, sizeof(exp), "CTR KDF SHA-256");
+	if (ret)
+		goto out;
+
+	/*
+	 * Every generate call starts at counter 1, also after a call that
+	 * ended in a partial block.
+	 */
+	CKINT_LOG(lc_kdf_ctr_init(hmac_ctx, key, sizeof(key)),
+		  "CTR KDF init failed\n");
+	CKINT_LOG(lc_kdf_ctr_generate(hmac_ctx, label, sizeof(label), act,
+				      sizeof(act)),
+		  "CTR KDF generate failed\n");
+	ret = lc_compare(act, exp, sizeof(exp), "CTR KDF SHA-256 generate 1");
+	if (ret)
+		goto out;
+	CKINT_LOG(lc_kdf_ctr_generate(hmac_ctx, label, sizeof(label), act,
+				      sizeof(act)),
+		  "CTR KDF generate failed\n");
+	ret = lc_compare(act, exp, sizeof(exp), "CTR KDF SHA-256 generate 2");
 	if (ret)
 		goto out;
 
@@ -148,6 +168,7 @@ static int kdf_ctr_tester(void)
 	ret = lc_compare(act2, exp2, sizeof(exp2), "CTR KDF SHA-256 RNG");
 
 out:
+	lc_hmac_zero(hmac_ctx);
 	lc_rng_zero_free(ctr_kdf_rng_heap);
 	return !!ret;
 }
