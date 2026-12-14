@@ -20,6 +20,7 @@
 #include "ext_headers_internal.h"
 #include "lc_kyber.h"
 #include "lc_memcmp_secure.h"
+#include "lc_memset_secure.h"
 #include "ret_checkers.h"
 #include "small_stack_support.h"
 #include "status_algorithms.h"
@@ -793,10 +794,11 @@ LC_INTERFACE_FUNCTION(enum lc_alg_status_val, lc_kyber_alg_status,
 
 /************************************* KEX ************************************/
 
-LC_INTERFACE_FUNCTION(int, lc_kex_uake_initiator_init,
-		      struct lc_kyber_pk *pk_e_i, struct lc_kyber_ct *ct_e_i,
-		      struct lc_kyber_ss *tk, struct lc_kyber_sk *sk_e,
-		      const struct lc_kyber_pk *pk_r)
+static int lc_kex_uake_initiator_init_dispatch(struct lc_kyber_pk *pk_e_i,
+					       struct lc_kyber_ct *ct_e_i,
+					       struct lc_kyber_ss *tk,
+					       struct lc_kyber_sk *sk_e,
+					       const struct lc_kyber_pk *pk_r)
 {
 	if (!pk_e_i || !ct_e_i || !tk || !sk_e || !pk_r)
 		return -EINVAL;
@@ -844,6 +846,35 @@ LC_INTERFACE_FUNCTION(int, lc_kex_uake_initiator_init,
 	default:
 		return -EOPNOTSUPP;
 	}
+}
+
+LC_INTERFACE_FUNCTION(int, lc_kex_uake_initiator_init,
+		      struct lc_kyber_pk *pk_e_i, struct lc_kyber_ct *ct_e_i,
+		      struct lc_kyber_ss *tk, struct lc_kyber_sk *sk_e,
+		      const struct lc_kyber_pk *pk_r)
+{
+	int ret;
+
+	/* Erase the preceding ephemeral key and transport key */
+	if (sk_e)
+		lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+	if (tk)
+		lc_memset_secure(tk, 0, sizeof(*tk));
+
+	ret = lc_kex_uake_initiator_init_dispatch(pk_e_i, ct_e_i, tk, sk_e,
+						  pk_r);
+	if (ret) {
+		if (sk_e)
+			lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+		if (tk)
+			lc_memset_secure(tk, 0, sizeof(*tk));
+		if (pk_e_i)
+			lc_memset_secure(pk_e_i, 0, sizeof(*pk_e_i));
+		if (ct_e_i)
+			lc_memset_secure(ct_e_i, 0, sizeof(*ct_e_i));
+	}
+
+	return ret;
 }
 
 LC_INTERFACE_FUNCTION(int, lc_kex_uake_responder_ss, struct lc_kyber_ct *ct_e_r,
@@ -939,10 +970,11 @@ LC_INTERFACE_FUNCTION(int, lc_kex_uake_initiator_ss, uint8_t *shared_secret,
 	}
 }
 
-LC_INTERFACE_FUNCTION(int, lc_kex_ake_initiator_init,
-		      struct lc_kyber_pk *pk_e_i, struct lc_kyber_ct *ct_e_i,
-		      struct lc_kyber_ss *tk, struct lc_kyber_sk *sk_e,
-		      const struct lc_kyber_pk *pk_r)
+static int lc_kex_ake_initiator_init_dispatch(struct lc_kyber_pk *pk_e_i,
+					      struct lc_kyber_ct *ct_e_i,
+					      struct lc_kyber_ss *tk,
+					      struct lc_kyber_sk *sk_e,
+					      const struct lc_kyber_pk *pk_r)
 {
 	if (!pk_e_i || !ct_e_i || !tk || !sk_e || !pk_r)
 		return -EINVAL;
@@ -990,6 +1022,35 @@ LC_INTERFACE_FUNCTION(int, lc_kex_ake_initiator_init,
 	default:
 		return -EOPNOTSUPP;
 	}
+}
+
+LC_INTERFACE_FUNCTION(int, lc_kex_ake_initiator_init,
+		      struct lc_kyber_pk *pk_e_i, struct lc_kyber_ct *ct_e_i,
+		      struct lc_kyber_ss *tk, struct lc_kyber_sk *sk_e,
+		      const struct lc_kyber_pk *pk_r)
+{
+	int ret;
+
+	/* Erase the preceding ephemeral key and transport key */
+	if (sk_e)
+		lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+	if (tk)
+		lc_memset_secure(tk, 0, sizeof(*tk));
+
+	ret = lc_kex_ake_initiator_init_dispatch(pk_e_i, ct_e_i, tk, sk_e,
+						 pk_r);
+	if (ret) {
+		if (sk_e)
+			lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+		if (tk)
+			lc_memset_secure(tk, 0, sizeof(*tk));
+		if (pk_e_i)
+			lc_memset_secure(pk_e_i, 0, sizeof(*pk_e_i));
+		if (ct_e_i)
+			lc_memset_secure(ct_e_i, 0, sizeof(*ct_e_i));
+	}
+
+	return ret;
 }
 
 LC_INTERFACE_FUNCTION(int, lc_kex_ake_responder_ss,
@@ -2014,12 +2075,10 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x25519_dec, struct lc_kyber_x25519_ss *ss,
 
 /****************************** Kyber X25510 KEX ******************************/
 
-LC_INTERFACE_FUNCTION(int, lc_kex_x25519_uake_initiator_init,
-		      struct lc_kyber_x25519_pk *pk_e_i,
-		      struct lc_kyber_x25519_ct *ct_e_i,
-		      struct lc_kyber_x25519_ss *tk,
-		      struct lc_kyber_x25519_sk *sk_e,
-		      const struct lc_kyber_x25519_pk *pk_r)
+static int lc_kex_x25519_uake_initiator_init_dispatch(
+	struct lc_kyber_x25519_pk *pk_e_i, struct lc_kyber_x25519_ct *ct_e_i,
+	struct lc_kyber_x25519_ss *tk, struct lc_kyber_x25519_sk *sk_e,
+	const struct lc_kyber_x25519_pk *pk_r)
 {
 	if (!pk_e_i || !ct_e_i || !tk || !sk_e || !pk_r)
 		return -EINVAL;
@@ -2066,6 +2125,37 @@ LC_INTERFACE_FUNCTION(int, lc_kex_x25519_uake_initiator_init,
 	default:
 		return -EOPNOTSUPP;
 	}
+}
+
+LC_INTERFACE_FUNCTION(int, lc_kex_x25519_uake_initiator_init,
+		      struct lc_kyber_x25519_pk *pk_e_i,
+		      struct lc_kyber_x25519_ct *ct_e_i,
+		      struct lc_kyber_x25519_ss *tk,
+		      struct lc_kyber_x25519_sk *sk_e,
+		      const struct lc_kyber_x25519_pk *pk_r)
+{
+	int ret;
+
+	/* Erase the preceding ephemeral key and transport key */
+	if (sk_e)
+		lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+	if (tk)
+		lc_memset_secure(tk, 0, sizeof(*tk));
+
+	ret = lc_kex_x25519_uake_initiator_init_dispatch(pk_e_i, ct_e_i, tk,
+							 sk_e, pk_r);
+	if (ret) {
+		if (sk_e)
+			lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+		if (tk)
+			lc_memset_secure(tk, 0, sizeof(*tk));
+		if (pk_e_i)
+			lc_memset_secure(pk_e_i, 0, sizeof(*pk_e_i));
+		if (ct_e_i)
+			lc_memset_secure(ct_e_i, 0, sizeof(*ct_e_i));
+	}
+
+	return ret;
 }
 
 LC_INTERFACE_FUNCTION(int, lc_kex_x25519_uake_responder_ss,
@@ -2163,12 +2253,10 @@ LC_INTERFACE_FUNCTION(int, lc_kex_x25519_uake_initiator_ss,
 	}
 }
 
-LC_INTERFACE_FUNCTION(int, lc_kex_x25519_ake_initiator_init,
-		      struct lc_kyber_x25519_pk *pk_e_i,
-		      struct lc_kyber_x25519_ct *ct_e_i,
-		      struct lc_kyber_x25519_ss *tk,
-		      struct lc_kyber_x25519_sk *sk_e,
-		      const struct lc_kyber_x25519_pk *pk_r)
+static int lc_kex_x25519_ake_initiator_init_dispatch(
+	struct lc_kyber_x25519_pk *pk_e_i, struct lc_kyber_x25519_ct *ct_e_i,
+	struct lc_kyber_x25519_ss *tk, struct lc_kyber_x25519_sk *sk_e,
+	const struct lc_kyber_x25519_pk *pk_r)
 {
 	if (!pk_e_i || !ct_e_i || !tk || !sk_e || !pk_r)
 		return -EINVAL;
@@ -2215,6 +2303,37 @@ LC_INTERFACE_FUNCTION(int, lc_kex_x25519_ake_initiator_init,
 	default:
 		return -EOPNOTSUPP;
 	}
+}
+
+LC_INTERFACE_FUNCTION(int, lc_kex_x25519_ake_initiator_init,
+		      struct lc_kyber_x25519_pk *pk_e_i,
+		      struct lc_kyber_x25519_ct *ct_e_i,
+		      struct lc_kyber_x25519_ss *tk,
+		      struct lc_kyber_x25519_sk *sk_e,
+		      const struct lc_kyber_x25519_pk *pk_r)
+{
+	int ret;
+
+	/* Erase the preceding ephemeral key and transport key */
+	if (sk_e)
+		lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+	if (tk)
+		lc_memset_secure(tk, 0, sizeof(*tk));
+
+	ret = lc_kex_x25519_ake_initiator_init_dispatch(pk_e_i, ct_e_i, tk,
+							sk_e, pk_r);
+	if (ret) {
+		if (sk_e)
+			lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+		if (tk)
+			lc_memset_secure(tk, 0, sizeof(*tk));
+		if (pk_e_i)
+			lc_memset_secure(pk_e_i, 0, sizeof(*pk_e_i));
+		if (ct_e_i)
+			lc_memset_secure(ct_e_i, 0, sizeof(*ct_e_i));
+	}
+
+	return ret;
 }
 
 LC_INTERFACE_FUNCTION(int, lc_kex_x25519_ake_responder_ss,
@@ -3244,12 +3363,10 @@ LC_INTERFACE_FUNCTION(int, lc_kyber_x448_dec, struct lc_kyber_x448_ss *ss,
 
 /****************************** Kyber X25510 KEX ******************************/
 
-LC_INTERFACE_FUNCTION(int, lc_kex_x448_uake_initiator_init,
-		      struct lc_kyber_x448_pk *pk_e_i,
-		      struct lc_kyber_x448_ct *ct_e_i,
-		      struct lc_kyber_x448_ss *tk,
-		      struct lc_kyber_x448_sk *sk_e,
-		      const struct lc_kyber_x448_pk *pk_r)
+static int lc_kex_x448_uake_initiator_init_dispatch(
+	struct lc_kyber_x448_pk *pk_e_i, struct lc_kyber_x448_ct *ct_e_i,
+	struct lc_kyber_x448_ss *tk, struct lc_kyber_x448_sk *sk_e,
+	const struct lc_kyber_x448_pk *pk_r)
 {
 	if (!pk_e_i || !ct_e_i || !tk || !sk_e || !pk_r)
 		return -EINVAL;
@@ -3296,6 +3413,37 @@ LC_INTERFACE_FUNCTION(int, lc_kex_x448_uake_initiator_init,
 	default:
 		return -EOPNOTSUPP;
 	}
+}
+
+LC_INTERFACE_FUNCTION(int, lc_kex_x448_uake_initiator_init,
+		      struct lc_kyber_x448_pk *pk_e_i,
+		      struct lc_kyber_x448_ct *ct_e_i,
+		      struct lc_kyber_x448_ss *tk,
+		      struct lc_kyber_x448_sk *sk_e,
+		      const struct lc_kyber_x448_pk *pk_r)
+{
+	int ret;
+
+	/* Erase the preceding ephemeral key and transport key */
+	if (sk_e)
+		lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+	if (tk)
+		lc_memset_secure(tk, 0, sizeof(*tk));
+
+	ret = lc_kex_x448_uake_initiator_init_dispatch(pk_e_i, ct_e_i, tk, sk_e,
+						       pk_r);
+	if (ret) {
+		if (sk_e)
+			lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+		if (tk)
+			lc_memset_secure(tk, 0, sizeof(*tk));
+		if (pk_e_i)
+			lc_memset_secure(pk_e_i, 0, sizeof(*pk_e_i));
+		if (ct_e_i)
+			lc_memset_secure(ct_e_i, 0, sizeof(*ct_e_i));
+	}
+
+	return ret;
 }
 
 LC_INTERFACE_FUNCTION(int, lc_kex_x448_uake_responder_ss,
@@ -3393,12 +3541,10 @@ LC_INTERFACE_FUNCTION(int, lc_kex_x448_uake_initiator_ss,
 	}
 }
 
-LC_INTERFACE_FUNCTION(int, lc_kex_x448_ake_initiator_init,
-		      struct lc_kyber_x448_pk *pk_e_i,
-		      struct lc_kyber_x448_ct *ct_e_i,
-		      struct lc_kyber_x448_ss *tk,
-		      struct lc_kyber_x448_sk *sk_e,
-		      const struct lc_kyber_x448_pk *pk_r)
+static int lc_kex_x448_ake_initiator_init_dispatch(
+	struct lc_kyber_x448_pk *pk_e_i, struct lc_kyber_x448_ct *ct_e_i,
+	struct lc_kyber_x448_ss *tk, struct lc_kyber_x448_sk *sk_e,
+	const struct lc_kyber_x448_pk *pk_r)
 {
 	if (!pk_e_i || !ct_e_i || !tk || !sk_e || !pk_r)
 		return -EINVAL;
@@ -3446,6 +3592,37 @@ LC_INTERFACE_FUNCTION(int, lc_kex_x448_ake_initiator_init,
 	default:
 		return -EOPNOTSUPP;
 	}
+}
+
+LC_INTERFACE_FUNCTION(int, lc_kex_x448_ake_initiator_init,
+		      struct lc_kyber_x448_pk *pk_e_i,
+		      struct lc_kyber_x448_ct *ct_e_i,
+		      struct lc_kyber_x448_ss *tk,
+		      struct lc_kyber_x448_sk *sk_e,
+		      const struct lc_kyber_x448_pk *pk_r)
+{
+	int ret;
+
+	/* Erase the preceding ephemeral key and transport key */
+	if (sk_e)
+		lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+	if (tk)
+		lc_memset_secure(tk, 0, sizeof(*tk));
+
+	ret = lc_kex_x448_ake_initiator_init_dispatch(pk_e_i, ct_e_i, tk, sk_e,
+						      pk_r);
+	if (ret) {
+		if (sk_e)
+			lc_memset_secure(sk_e, 0, sizeof(*sk_e));
+		if (tk)
+			lc_memset_secure(tk, 0, sizeof(*tk));
+		if (pk_e_i)
+			lc_memset_secure(pk_e_i, 0, sizeof(*pk_e_i));
+		if (ct_e_i)
+			lc_memset_secure(ct_e_i, 0, sizeof(*ct_e_i));
+	}
+
+	return ret;
 }
 
 LC_INTERFACE_FUNCTION(int, lc_kex_x448_ake_responder_ss,

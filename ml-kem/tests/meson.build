@@ -144,6 +144,16 @@ if get_option('kyber_1024').enabled()
 	     args : [ 'c' ], suite: regression,
 	     should_fail: fips140_negative_expect_fail)
 
+	kyber_kex_zeroize_tester = executable('kyber_kex_zeroize_tester',
+				[ 'kyber_kex_zeroize_tester.c', internal_src ],
+				include_directories: [ include_dirs,
+						       include_internal_dirs ],
+				dependencies: leancrypto
+				)
+	test('Kyber KEX zeroization', kyber_kex_zeroize_tester,
+	     suite: regression,
+	     should_fail: fips140_negative_expect_fail)
+
 	if (x86_64_asm)
 		kyber_kem_tester_avx2 = executable('kyber_kem_tester_avx2',
 					[ 'kyber_kem_tester_avx2.c',
