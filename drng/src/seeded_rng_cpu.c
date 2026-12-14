@@ -21,6 +21,7 @@
 #include "ext_headers_riscv.h"
 #include "lc_sha3.h"
 #include "lc_memcpy_secure.h"
+#include "lc_memset_secure.h"
 #include "math_helper.h"
 #include "seeded_rng.h"
 #include "es_cpu/cpu_random.h"
@@ -30,6 +31,8 @@ static uint32_t seeded_rng_cpu_data_multiplier = 0;
 static ssize_t seeded_rng_cpu_data(uint8_t *buffer, size_t bufferlen)
 {
 	size_t origlen = bufferlen;
+	unsigned long tmp;
+	ssize_t ret = (ssize_t)origlen;
 
 #ifdef LC_CPU_ES_GET_256BITS
 	while (bufferlen) {
@@ -43,18 +46,21 @@ static ssize_t seeded_rng_cpu_data(uint8_t *buffer, size_t bufferlen)
 	}
 #endif
 	while (bufferlen) {
-		unsigned long tmp;
 		size_t todo = min_size(bufferlen, sizeof(tmp));
 
-		if (!cpu_es_get(&tmp))
-			return 0;
+		if (!cpu_es_get(&tmp)) {
+			ret = 0;
+			break;
+		}
 
 		memcpy(buffer, &tmp, todo);
 		buffer += todo;
 		bufferlen -= todo;
 	}
 
-	return (ssize_t)origlen;
+	/* tmp holds raw entropy, partly not handed out */
+	lc_memset_secure(&tmp, 0, sizeof(tmp));
+	return ret;
 }
 
 static ssize_t seeded_rng_cpu_data_compress(uint8_t *outbuf, size_t requested,
