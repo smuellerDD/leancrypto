@@ -28,6 +28,7 @@
 #include "ext_headers_internal.h"
 #include "lc_hash.h"
 #include "lc_x509_generator.h"
+#include "math_helper.h"
 #include "ret_checkers.h"
 #include "small_stack_support.h"
 #include "x509_algorithm_mapper.h"
@@ -1105,8 +1106,8 @@ static int lc_privkey_sk_fits(const struct lc_x509_key_data *keys)
 	return 0;
 }
 
-int lc_privkey_key_decode(struct lc_x509_key_data *keys, const uint8_t *data,
-			  size_t datalen)
+static int lc_privkey_key_decode_internal(struct lc_x509_key_data *keys,
+					  const uint8_t *data, size_t datalen)
 {
 	int ret = 0;
 
@@ -1309,6 +1310,44 @@ int lc_privkey_key_decode(struct lc_x509_key_data *keys, const uint8_t *data,
 	}
 
 out:
+	return ret;
+}
+
+/*
+ * A failed decode must not leave partially decoded secrets in the key
+ * container. The secret key buffer is only erased when it lies inside the
+ * allocation described by data_struct_size: the size of a buffer linked in
+ * from elsewhere (LC_PKCS8_LINK_PRIVKEY_DATA) is unknown, its owner must
+ * erase it.
+ */
+static void lc_privkey_sk_erase(struct lc_x509_key_data *keys)
+{
+	uint8_t *base = (uint8_t *)keys;
+	uint8_t *sk = (uint8_t *)keys->sk.dilithium_sk;
+	uint8_t *end = base + keys->data_struct_size;
+	size_t needed = lc_privkey_sk_size(keys->sig_type);
+
+	lc_memset_secure(keys->sk_seed, 0, sizeof(keys->sk_seed));
+	keys->sk_seed_set = 0;
+
+	if (!needed || keys->data_struct_size <= sizeof(*keys) ||
+	    sk < base + sizeof(*keys) || sk >= end)
+		return;
+
+	lc_memset_secure(sk, 0, min_size(needed, (size_t)(end - sk)));
+}
+
+int lc_privkey_key_decode(struct lc_x509_key_data *keys, const uint8_t *data,
+			  size_t datalen)
+{
+	int ret = 0;
+
+	CKNULL(keys, -EINVAL);
+	CKINT(lc_privkey_key_decode_internal(keys, data, datalen));
+
+out:
+	if (ret && keys)
+		lc_privkey_sk_erase(keys);
 	return ret;
 }
 
