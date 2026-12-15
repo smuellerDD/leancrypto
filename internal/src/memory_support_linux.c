@@ -204,16 +204,18 @@ static void lc_free_internal(void *ptr)
 	 * Only the fd tells how this memory was allocated: a failing
 	 * memfd_secret (EMFILE suffices) clears lc_alloc_have_memfd_secret
 	 * for later allocations, not for those already mapped.
+	 *
+	 * Erase every allocation before it is released, not only the secure
+	 * ones: contexts holding keys may be allocated with lc_alloc_aligned.
 	 */
+	lc_memset_secure(mem, 0, size);
+
 	if (fd >= 0) {
-		lc_memset_secure(mem, 0, size);
 		munmap(mem, size);
 		close(fd);
 	} else {
-		if (secure) {
-			lc_memset_secure(mem, 0, size);
+		if (secure)
 			munlock(mem, size);
-		}
 		free(mem);
 	}
 }
