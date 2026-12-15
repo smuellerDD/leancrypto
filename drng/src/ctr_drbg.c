@@ -617,6 +617,7 @@ static int lc_drbg_ctr_generate(void *_state, const uint8_t *addtl_input,
 	struct lc_drbg_ctr_state *drbg_ctr = _state;
 	struct lc_drbg_string addtl_data;
 	struct lc_drbg_string *addtl = NULL;
+	int ret;
 
 	if (!drbg_ctr)
 		return -EINVAL;
@@ -635,7 +636,17 @@ static int lc_drbg_ctr_generate(void *_state, const uint8_t *addtl_input,
 		lc_drbg_string_fill(&addtl_data, addtl_input, addtl_input_len);
 		addtl = &addtl_data;
 	}
-	return drbg_ctr_generate_internal(drbg_ctr, out, outlen, addtl);
+	ret = drbg_ctr_generate_internal(drbg_ctr, out, outlen, addtl);
+
+	/*
+	 * A failure may occur after parts of the output were generated: erase
+	 * the complete output. Argument errors return before any output is
+	 * written.
+	 */
+	if (ret && out)
+		lc_memset_secure(out, 0, outlen);
+
+	return ret;
 }
 
 static int lc_drbg_ctr_seed_nocheck(void *_state, const uint8_t *seedbuf,

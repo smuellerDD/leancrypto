@@ -404,6 +404,8 @@ static int lc_kmac256_drng_generate(void *_state, const uint8_t *addtl_input,
 {
 	struct lc_kmac256_drng_state *state = _state;
 	LC_KMAC_CTX_ON_STACK(kmac_ctx, LC_KMAC256_DRNG_HASH_TYPE);
+	uint8_t *orig_out = out;
+	size_t orig_outlen = outlen;
 	int ret = 0;
 
 	BUILD_BUG_ON(LC_KMAC256_DRNG_MAX_CHUNK % LC_SHA3_256_SIZE_BLOCK);
@@ -439,6 +441,13 @@ static int lc_kmac256_drng_generate(void *_state, const uint8_t *addtl_input,
 out:
 	/* Clear the KMAC state which is not needed any more. */
 	lc_kmac_zero(kmac_ctx);
+
+	/*
+	 * A failure may occur after parts of the output were generated: erase
+	 * the complete output.
+	 */
+	if (ret && orig_out)
+		lc_memset_secure(orig_out, 0, orig_outlen);
 
 	return ret;
 }

@@ -169,14 +169,15 @@ static int xdrbg256_drng_selftest(struct lc_rng_ctx *xdrbg256_ctx)
 	lc_rng_zero(xdrbg256_ctx);
 
 	/*
-	 * Verify the generate operation with additional information of 85
-	 * bytes to be identical to 84 bytes due to the truncation of the
-	 * additional data.
+	 * Verify that additional information of 85 bytes is rejected: the
+	 * XDRBG encoding supports at most 84 bytes.
 	 */
 	lc_rng_seed(xdrbg256_ctx, seed, sizeof(seed), NULL, 0);
-	lc_rng_generate(xdrbg256_ctx, exp1, 85, act2, sizeof(act2));
-	rc += lc_compare(act2, exp84, sizeof(act2),
-			 "SHAKE DRNG with alpha 85 bytes");
+	if (lc_rng_generate(xdrbg256_ctx, exp1, 85, act2, sizeof(act2)) !=
+	    -EINVAL) {
+		printf("SHAKE DRNG with alpha 85 bytes not rejected\n");
+		rc++;
+	}
 	lc_rng_zero(xdrbg256_ctx);
 
 	/* Verify the generate operation with additional data */
