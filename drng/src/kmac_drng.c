@@ -242,6 +242,7 @@
 static int lc_kmac256_drng_seed_nocheck(void *_state, const uint8_t *seed,
 					size_t seedlen, const uint8_t *persbuf,
 					size_t perslen);
+static void lc_kmac256_drng_zero(void *_state);
 
 static void kmac256_drng_selftest(void)
 {
@@ -493,6 +494,14 @@ static int lc_kmac256_drng_seed_nocheck(void *_state, const uint8_t *seed,
 out:
 	/* Clear the KMAC state which is not needed any more. */
 	lc_kmac_zero(kmac_ctx);
+
+	/*
+	 * A failed (re)seed may leave a partially updated state behind, e.g.
+	 * marked as initially seeded without a key: erase it and mark the
+	 * DRNG as unseeded.
+	 */
+	if (ret)
+		lc_kmac256_drng_zero(state);
 
 	return ret;
 }
