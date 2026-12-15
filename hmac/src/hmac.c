@@ -93,6 +93,13 @@ static int lc_hmac_setkey_nokeysize(struct lc_hmac_key *hmac_key,
 	const unsigned int blocksize = hash->sponge_rate;
 	const size_t digestsize = hash->get_digestsize(NULL);
 
+	/*
+	 * A key longer than the block is hashed to the digest size and must
+	 * then fit the block. A hash with a digest larger than its block
+	 * (e.g. Ascon-Hash256: 8-byte rate, 32-byte digest) cannot be used.
+	 */
+	CKRET(digestsize > blocksize, -EINVAL);
+
 	/* Timecop: key is sensitive. */
 	poison(key, keylen);
 
