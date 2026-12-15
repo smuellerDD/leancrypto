@@ -29,6 +29,7 @@
 static int lc_drbg_hmac_seed_nocheck(void *_state, const uint8_t *seedbuf,
 				     size_t seedlen, const uint8_t *persbuf,
 				     size_t perslen);
+static void lc_drbg_hmac_zero(void *_state);
 
 static void drbg_hmac_selftest(void)
 {
@@ -355,6 +356,14 @@ static int lc_drbg_hmac_seed_nocheck(void *_state, const uint8_t *seedbuf,
 	drbg_hmac->seeded = 1;
 
 out:
+	/*
+	 * A failed (re)seed may leave a partially updated state behind: erase
+	 * it and mark the DRBG as unseeded. Argument errors return earlier and
+	 * leave the state untouched.
+	 */
+	if (ret)
+		lc_drbg_hmac_zero(drbg_hmac);
+
 	return ret;
 }
 
