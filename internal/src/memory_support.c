@@ -158,10 +158,14 @@ static void lc_free_internal(void *ptr)
 	size = mem->size;
 	secure = mem->secure;
 
-	if (secure) {
-		lc_memset_secure(mem, 0, size);
+	/*
+	 * Erase every allocation before it is released, not only the secure
+	 * ones: contexts holding keys may be allocated with lc_alloc_aligned.
+	 */
+	lc_memset_secure(mem, 0, size);
+
+	if (secure)
 		munlock(mem, size);
-	}
 
 #ifdef _WIN32
 	_aligned_free(mem);
