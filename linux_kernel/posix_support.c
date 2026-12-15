@@ -20,6 +20,7 @@
 #include <linux/slab.h>
 #include <linux/mm.h>
 #include <linux/log2.h>
+#include <linux/version.h>
 
 #include "ext_headers_internal.h"
 #include "lc_memory_support.h"
@@ -50,9 +51,18 @@ int lc_alloc_aligned(void **memptr, size_t alignment, size_t size)
 }
 EXPORT_SYMBOL(lc_alloc_aligned);
 
+/*
+ * Erase every allocation before it is released: contexts holding keys are
+ * allocated with lc_alloc_aligned. kzfree was renamed to kfree_sensitive in
+ * 5.9.
+ */
 void lc_free(void *ptr)
 {
-	kfree(ptr);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
+	kfree_sensitive(ptr);
+#else
+	kzfree(ptr);
+#endif
 }
 EXPORT_SYMBOL(lc_free);
 
@@ -74,6 +84,9 @@ EXPORT_SYMBOL(lc_alloc_high_aligned);
 
 void lc_free_high_aligned(void *ptr, size_t size)
 {
+	if (!ptr)
+		return;
+	memzero_explicit(ptr, PAGE_SIZE << get_order((unsigned long)size));
 	__free_pages(virt_to_page(ptr), get_order((unsigned long)size));
 }
 EXPORT_SYMBOL(lc_free_high_aligned);
