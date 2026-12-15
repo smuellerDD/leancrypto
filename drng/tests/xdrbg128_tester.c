@@ -132,14 +132,15 @@ static int xdrbg128_drng_selftest(struct lc_rng_ctx *xdrbg128_ctx)
 	lc_rng_zero(xdrbg128_ctx);
 
 	/*
-	 * Verify the generate operation with additional information of 85
-	 * bytes to be identical to 84 bytes due to the truncation of the
-	 * additional data.
+	 * Verify that additional information of 85 bytes is rejected: the
+	 * XDRBG encoding supports at most 84 bytes.
 	 */
 	lc_rng_seed(xdrbg128_ctx, seed, sizeof(seed), NULL, 0);
-	lc_rng_generate(xdrbg128_ctx, exp1, 85, act2, sizeof(act2));
-	rc += lc_compare(act2, exp84, sizeof(act2),
-			 "Ascon DRNG with alpha 85 bytes");
+	if (lc_rng_generate(xdrbg128_ctx, exp1, 85, act2, sizeof(act2)) !=
+	    -EINVAL) {
+		printf("Ascon DRNG with alpha 85 bytes not rejected\n");
+		rc++;
+	}
 	lc_rng_zero(xdrbg128_ctx);
 
 	/* Verify the generate operation with additional data */
