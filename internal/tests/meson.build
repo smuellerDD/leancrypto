@@ -78,6 +78,14 @@ if (get_option('sha3').enabled() and
 	     should_fail: fips140_negative_expect_fail)
 	test('FIPS degraded mode', fips_degraded_mode, suite: regression,
 	     should_fail: fips140_negative_expect_fail)
+
+	fips_error_state = executable('fips_error_state',
+			   [ 'fips_error_state.c', internal_src ],
+			   include_directories: [ include_dirs,
+						  include_internal_dirs ],
+			   dependencies: leancrypto_static_lib,
+			  )
+	test('FIPS error state', fips_error_state, suite: regression)
 endif
 
 if ((get_option('dilithium_87').enabled() or

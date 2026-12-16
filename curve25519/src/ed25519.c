@@ -44,7 +44,7 @@
 static int lc_ed25519_keypair_nocheck(struct lc_ed25519_pk *pk,
 				      struct lc_ed25519_sk *sk,
 				      struct lc_rng_ctx *rng_ctx);
-static void lc_ed25519_keypair_selftest(void)
+static int _lc_ed25519_keypair_selftest(void)
 {
 	LC_FIPS_RODATA_SECTION
 	static const uint8_t sk_exp[] = { FIPS140_MOD(0x7f),
@@ -123,16 +123,26 @@ static void lc_ed25519_keypair_selftest(void)
 	int ret;
 	LC_SELFTEST_DRNG_CTX_ON_STACK(selftest_rng);
 
-	LC_SELFTEST_RUN(LC_ALG_STATUS_ED25519_KEYGEN);
-
-	lc_ed25519_keypair_nocheck(&pk, &sk, selftest_rng);
+	CKINT(lc_ed25519_keypair_nocheck(&pk, &sk, selftest_rng));
 	if (lc_compare_selftest(LC_ALG_STATUS_ED25519_KEYGEN, pk.pk, pk_exp,
 				sizeof(pk_exp), "ED25519 keypair pubkey\n"))
-		return;
+		goto out;
 
-out:
 	lc_compare_selftest(LC_ALG_STATUS_ED25519_KEYGEN, sk.sk, sk_exp,
 			    sizeof(sk_exp), "ED25519 keypair seckey\n");
+
+out:
+	lc_rng_zero(selftest_rng);
+	return ret;
+}
+
+static void lc_ed25519_keypair_selftest(void)
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_ED25519_KEYGEN);
+	if (_lc_ed25519_keypair_selftest() < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_ED25519_KEYGEN);
+	}
 }
 
 int lc_ed25519_derive_pk(struct lc_ed25519_pk *pk, struct lc_ed25519_sk *sk)
