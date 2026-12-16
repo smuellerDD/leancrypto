@@ -88,7 +88,7 @@ static int _hqc_kem_enc_selftest(int (*_lc_hqc_enc)(struct lc_hqc_ct *ct,
 	};
 	uint8_t discard[LC_HQC_SEED_BYTES + LC_HQC_VEC_K_SIZE_BYTES +
 			LC_HQC_SEED_BYTES];
-	int ret;
+	int ret = 0;
 	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
 	LC_SELFTEST_SHAKE256_DRNG_CTX_ON_STACK(selftest_rng);
 
@@ -117,7 +117,7 @@ out:
 out2:
 	LC_RELEASE_MEM(ws);
 	lc_rng_zero(selftest_rng);
-	return 0;
+	return ret;
 }
 
 void hqc_kem_enc_selftest(int (*_lc_hqc_enc)(struct lc_hqc_ct *ct,
@@ -126,7 +126,10 @@ void hqc_kem_enc_selftest(int (*_lc_hqc_enc)(struct lc_hqc_ct *ct,
 					     struct lc_rng_ctx *rng_ctx))
 {
 	LC_SELFTEST_RUN(LC_ALG_STATUS_HQC_ENC);
-	_hqc_kem_enc_selftest(_lc_hqc_enc);
+	if (_hqc_kem_enc_selftest(_lc_hqc_enc) < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_HQC_ENC);
+	}
 }
 
 void hqc_kem_dec_selftest(int (*_lc_hqc_dec)(struct lc_hqc_ss *ss,
