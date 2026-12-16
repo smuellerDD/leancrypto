@@ -1522,6 +1522,12 @@ LIBLEANCRYPTO_1.9.1 {
 		lc_sntrup_761_keypair;
 } LIBLEANCRYPTO_1.9;
 
+LIBLEANCRYPTO_1.9.2 {
+	global:
+		/* lc_memset_secure.h */
+		lc_zeroize;
+} LIBLEANCRYPTO_1.9.1;
+
 /*
  * Not API: these are consumed by the the test suite, which ships from this
  * very tree and are therefore always in lockstep with the library. They may

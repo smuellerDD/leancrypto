@@ -106,6 +106,7 @@ endif
 # 	leancrypto_support_libs_fips += leancrypto_memcmp_secure_avx2_lib
 # endif
 src += files([ 'memcmp_secure_c.c' ])
+src += files([ 'zeroize.c' ])
 
 include_files += files([
 	'../api/ext_headers.h',

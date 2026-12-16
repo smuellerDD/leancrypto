@@ -46,6 +46,13 @@ uuid_tester = executable('uuid_tester',
 			  )
 test('UUID', uuid_tester, suite: regression)
 
+zeroize_tester = executable('zeroize_tester',
+			   [ 'zeroize_tester.c', internal_src ],
+			   include_directories: [ include_internal_dirs ],
+			   dependencies: leancrypto
+			  )
+test('Zeroize', zeroize_tester, suite: regression)
+
 if (get_option('sha3').enabled() and
     get_option('hmac').enabled() and
     get_option('enable_selftests').enabled())
