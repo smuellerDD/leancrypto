@@ -36,6 +36,13 @@ static int kyber_official(enum lc_kyber_type type)
 	int ret = 1;
 	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
 
+	/* A missing seed is rejected */
+	if (lc_kyber_keypair_from_seed(&ws->pk, &ws->sk, NULL, 64, type) !=
+	    -EINVAL) {
+		printf("Key generation from a NULL seed not rejected\n");
+		goto out;
+	}
+
 	if (lc_kyber_keypair(&ws->pk, &ws->sk, lc_seeded_rng, type))
 		goto out;
 

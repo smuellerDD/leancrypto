@@ -29,7 +29,7 @@ static int lc_static_rng_gen(void *_state, const uint8_t *addtl_input,
 	(void)addtl_input;
 	(void)addtl_input_len;
 
-	if (outlen > state->seedlen)
+	if (!state->seed || outlen > state->seedlen)
 		return -EINVAL;
 
 	memcpy(out, state->seed, outlen);

@@ -37,6 +37,14 @@ static int bike_official(enum lc_bike_type type)
 	int ret;
 	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
 
+	/* A missing seed is rejected */
+	if (lc_bike_keypair_from_seed(&ws->pk, &ws->sk, NULL, 64, type) !=
+	    -EINVAL) {
+		printf("Key generation from a NULL seed not rejected\n");
+		ret = 1;
+		goto out;
+	}
+
 	CKINT(lc_bike_keypair(&ws->pk, &ws->sk, lc_seeded_rng, type));
 
 	if (ws->pk.bike_type != type || ws->sk.bike_type != type) {
