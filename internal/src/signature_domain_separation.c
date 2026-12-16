@@ -105,9 +105,40 @@ static const uint8_t lc_x509_mldsa65_ed25519_sha512_label[] = {
 
 /* COMPSIG-MLDSA87-Ed448-SHAKE256 */
 LC_FIPS_RODATA_SECTION
-static const uint8_t lc_x509_mldsa87_ed448_sha512_label[] = {
+static const uint8_t lc_x509_mldsa87_ed448_shake256_label[] = {
 	0x43, 0x4F, 0x4D, 0x50, 0x53, 0x49, 0x47, 0x2D, 0x4D, 0x4C,
 	0x44, 0x53, 0x41, 0x38, 0x37, 0x2D, 0x45, 0x64, 0x34, 0x34,
+	0x38, 0x2D, 0x53, 0x48, 0x41, 0x4B, 0x45, 0x32, 0x35, 0x36
+};
+
+/*
+ * The following labels cover pairings which leancrypto offers but for which
+ * the composite signature draft does not define a label. They follow the
+ * naming scheme of the draft so that each pairing is domain separated from
+ * all others.
+ */
+
+/* COMPSIG-MLDSA87-Ed25519-SHA512 */
+LC_FIPS_RODATA_SECTION
+static const uint8_t lc_x509_mldsa87_ed25519_sha512_label[] = {
+	0x43, 0x4F, 0x4D, 0x50, 0x53, 0x49, 0x47, 0x2D, 0x4D, 0x4C,
+	0x44, 0x53, 0x41, 0x38, 0x37, 0x2D, 0x45, 0x64, 0x32, 0x35,
+	0x35, 0x31, 0x39, 0x2D, 0x53, 0x48, 0x41, 0x35, 0x31, 0x32
+};
+
+/* COMPSIG-MLDSA44-Ed448-SHAKE256 */
+LC_FIPS_RODATA_SECTION
+static const uint8_t lc_x509_mldsa44_ed448_shake256_label[] = {
+	0x43, 0x4F, 0x4D, 0x50, 0x53, 0x49, 0x47, 0x2D, 0x4D, 0x4C,
+	0x44, 0x53, 0x41, 0x34, 0x34, 0x2D, 0x45, 0x64, 0x34, 0x34,
+	0x38, 0x2D, 0x53, 0x48, 0x41, 0x4B, 0x45, 0x32, 0x35, 0x36
+};
+
+/* COMPSIG-MLDSA65-Ed448-SHAKE256 */
+LC_FIPS_RODATA_SECTION
+static const uint8_t lc_x509_mldsa65_ed448_shake256_label[] = {
+	0x43, 0x4F, 0x4D, 0x50, 0x53, 0x49, 0x47, 0x2D, 0x4D, 0x4C,
+	0x44, 0x53, 0x41, 0x36, 0x35, 0x2D, 0x45, 0x64, 0x34, 0x34,
 	0x38, 0x2D, 0x53, 0x48, 0x41, 0x4B, 0x45, 0x32, 0x35, 0x36
 };
 
@@ -226,46 +257,81 @@ int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
 	return -EOPNOTSUPP;
 }
 
+#define LC_COMPOSITE_SET_LABEL(name)                                           \
+	do {                                                                   \
+		*domain = name;                                                \
+		*domainlen = sizeof(name);                                     \
+	} while (0)
+
 static int composite_signature_set_label(const uint8_t **domain,
 					 size_t *domainlen,
-					 uint8_t nist_category)
+					 uint8_t nist_category,
+					 uint8_t composite)
 {
-	/* Set Domain */
-	switch (nist_category) {
-	case 0:
-		*domain = lc_x509_test_label;
-		*domainlen = sizeof(lc_x509_test_label);
-		break;
-	case 1:
-		*domain = lc_x509_mldsa44_ed25519_sha512_label;
-		*domainlen = sizeof(lc_x509_mldsa44_ed25519_sha512_label);
-		break;
-	case 3:
-		*domain = lc_x509_mldsa65_ed25519_sha512_label;
-		*domainlen = sizeof(lc_x509_mldsa65_ed25519_sha512_label);
-		break;
-	case 5:
-		*domain = lc_x509_mldsa87_ed448_sha512_label;
-		*domainlen = sizeof(lc_x509_mldsa87_ed448_sha512_label);
-		break;
-	default:
-		return -EOPNOTSUPP;
+	/* Test label of the X.509 test vectors, independent of the curve */
+	if (nist_category == 0) {
+		LC_COMPOSITE_SET_LABEL(lc_x509_test_label);
+		return 0;
 	}
 
-	return 0;
+	/* Set Domain */
+	switch (composite) {
+	case LC_COMPOSITE_ED25519:
+		switch (nist_category) {
+		case 1:
+			LC_COMPOSITE_SET_LABEL(
+				lc_x509_mldsa44_ed25519_sha512_label);
+			return 0;
+		case 3:
+			LC_COMPOSITE_SET_LABEL(
+				lc_x509_mldsa65_ed25519_sha512_label);
+			return 0;
+		case 5:
+			LC_COMPOSITE_SET_LABEL(
+				lc_x509_mldsa87_ed25519_sha512_label);
+			return 0;
+		default:
+			break;
+		}
+		break;
+	case LC_COMPOSITE_ED448:
+		switch (nist_category) {
+		case 1:
+			LC_COMPOSITE_SET_LABEL(
+				lc_x509_mldsa44_ed448_shake256_label);
+			return 0;
+		case 3:
+			LC_COMPOSITE_SET_LABEL(
+				lc_x509_mldsa65_ed448_shake256_label);
+			return 0;
+		case 5:
+			LC_COMPOSITE_SET_LABEL(
+				lc_x509_mldsa87_ed448_shake256_label);
+			return 0;
+		default:
+			break;
+		}
+		break;
+	default:
+		break;
+	}
+
+	return -EOPNOTSUPP;
 }
 
 int composite_signature_domain_separation(struct lc_hash_ctx *hash_ctx,
 					  const uint8_t *userctx,
 					  size_t userctxlen,
-					  uint8_t nist_category)
+					  uint8_t nist_category,
+					  uint8_t composite)
 {
 	const uint8_t *label;
 	size_t labellen;
 	uint8_t userctxlen_small = (uint8_t)userctxlen;
 	int ret;
 
-	CKINT(composite_signature_set_label(&label, &labellen, nist_category));
+	CKINT(composite_signature_set_label(&label, &labellen, nist_category,
+					    composite));
 
 	/*
 	 * M' = Prefix || Label || len(ctx) || ctx || PH (M)
@@ -310,7 +376,8 @@ out:
  * Domain separation as required by:
  *
  * FIPS 204 pre-hash ML-DSA: composite is 0
- * Composite ML-DSA draft 5: composite is set, message is expected to be PH(m)
+ * Composite ML-DSA draft 5: composite is LC_COMPOSITE_ED25519 or
+ *	LC_COMPOSITE_ED448, message is expected to be PH(m)
  */
 int signature_domain_separation(struct lc_hash_ctx *hash_ctx,
 				unsigned int ml_dsa_internal,
@@ -353,7 +420,7 @@ int signature_domain_separation(struct lc_hash_ctx *hash_ctx,
 		 */
 
 		CKINT(composite_signature_set_label(&label, &labellen,
-						    nist_category));
+						    nist_category, composite));
 
 		/*
 		 * Set the ML-DSA domain separation:
@@ -367,7 +434,8 @@ int signature_domain_separation(struct lc_hash_ctx *hash_ctx,
 		 * Prefix || Label || len(ctx) || ctx
 		 */
 		CKINT(composite_signature_domain_separation(
-			hash_ctx, userctx, userctxlen, nist_category));
+			hash_ctx, userctx, userctxlen, nist_category,
+			composite));
 	} else {
 		/*
 		 * Set the ML-DSA domain separation:

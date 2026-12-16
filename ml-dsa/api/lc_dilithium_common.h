@@ -123,6 +123,12 @@ struct lc_dilithium_ctx {
 	 * @brief Was aHat already filled? This is used and set internally.
 	 */
 	unsigned int ahat_expanded : 1;
+
+	/**
+	 * @brief Indicator whether the composite algorithm pairs ML-DSA with
+	 * ED448 (set) or ED25519 (unset). This is used and set internally.
+	 */
+	unsigned int composite_ed448 : 1;
 };
 
 /**
