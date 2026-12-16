@@ -111,6 +111,27 @@ static const uint8_t lc_x509_mldsa87_ed448_sha512_label[] = {
 	0x38, 0x2D, 0x53, 0x48, 0x41, 0x4B, 0x45, 0x32, 0x35, 0x36
 };
 
+/*
+ * Set the output length of an XOF used as pre-hash function: FIPS 204
+ * section 5.4.1 and FIPS 205 section 10.2.2 define the digest of SHAKE128 to
+ * be 256 bits and the digest of SHAKE256 to be 512 bits.
+ */
+int signature_ph_xof_digestsize(struct lc_hash_ctx *hash_ctx,
+				const struct lc_hash *signature_prehash_type)
+{
+#ifdef LC_SHA3
+	if (signature_prehash_type == lc_shake128)
+		return lc_hash_set_digestsize(hash_ctx, 32);
+	if (signature_prehash_type == lc_shake256)
+		return lc_hash_set_digestsize(hash_ctx, 64);
+#else
+	(void)hash_ctx;
+	(void)signature_prehash_type;
+#endif
+
+	return -EOPNOTSUPP;
+}
+
 int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
 		      const struct lc_hash *signature_prehash_type, size_t mlen,
 		      uint8_t nist_category)
