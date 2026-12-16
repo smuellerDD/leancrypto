@@ -296,6 +296,9 @@ static int lc_ed448_keypair_nocheck(struct lc_ed448_pk *pk,
 {
 	int ret;
 
+	CKNULL(sk, -EINVAL);
+	CKNULL(pk, -EINVAL);
+
 	lc_rng_check(&rng_ctx);
 	CKINT(lc_rng_generate(rng_ctx, NULL, 0, sk->sk,
 			      LC_ED448_SECRETKEYBYTES));
@@ -303,7 +306,7 @@ static int lc_ed448_keypair_nocheck(struct lc_ed448_pk *pk,
 	/* Timecop: the random number is the sentitive data */
 	poison(sk->sk, LC_ED448_SECRETKEYBYTES);
 
-	ed448_derive_public_key(pk->pk, sk->sk);
+	CKINT(ed448_derive_public_key(pk->pk, sk->sk));
 
 	/* Timecop: pk and sk are not relevant for side-channels any more. */
 	unpoison(sk->sk, LC_ED448_SECRETKEYBYTES);
@@ -343,7 +346,7 @@ int lc_ed448_pk_from_sk(struct lc_ed448_pk *pk, const struct lc_ed448_sk *sk)
 	/* Timecop: the random number is the sentitive data */
 	poison(sk->sk, LC_ED448_SECRETKEYBYTES);
 
-	ed448_derive_public_key(pk->pk, sk->sk);
+	CKINT(ed448_derive_public_key(pk->pk, sk->sk));
 
 	/* Timecop: pk and sk are not relevant for side-channels any more. */
 	unpoison(sk->sk, LC_ED448_SECRETKEYBYTES);
