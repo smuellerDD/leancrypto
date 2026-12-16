@@ -126,6 +126,8 @@ else
 leancrypto-y	 		+= ../internal/src/memcmp_secure_c.o
 endif
 
+leancrypto-y			+= ../internal/src/zeroize.o
+
 obj-$(CONFIG_LEANCRYPTO_TEST_MODULES)	+= status_tester.o
 obj-$(CONFIG_LEANCRYPTO_TEST_MODULES)	+= rerun_selftests_tester.o
 obj-$(CONFIG_LEANCRYPTO_TEST_MODULES)	+= rerun_one_selftest_tester.o
