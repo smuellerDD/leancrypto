@@ -149,6 +149,47 @@ out:
 	return !!ret;
 }
 
+#ifndef LC_FIPS140_DEBUG
+/*
+ * Every Ed448 signature verification depends on the Ed448 signature
+ * verification self-test: after it failed, Ed448 and Ed448ph must refuse.
+ */
+static int ed448_sigver_selftest_failed_tester(void)
+{
+	struct lc_ed448_pk pk;
+	struct lc_ed448_sk sk;
+	struct lc_ed448_sig sig, phsig;
+	const uint8_t msg[] = { 0x01, 0x02, 0x03 };
+	uint8_t digest[64] = { 0x01, 0x02, 0x03 };
+	int ret;
+	LC_SELFTEST_DRNG_CTX_ON_STACK(selftest_rng);
+
+	CKINT(lc_ed448_keypair(&pk, &sk, selftest_rng));
+	CKINT(lc_ed448_sign(&sig, msg, sizeof(msg), &sk, NULL));
+	CKINT(lc_ed448ph_sign(&phsig, digest, sizeof(digest), &sk, NULL));
+	CKINT(lc_ed448_verify(&sig, msg, sizeof(msg), &pk));
+	CKINT(lc_ed448ph_verify(&phsig, digest, sizeof(digest), &pk));
+
+	alg_status_set_result(lc_alg_status_result_failed,
+			      LC_ALG_STATUS_ED448_SIGVER);
+
+	if (lc_ed448_verify(&sig, msg, sizeof(msg), &pk) != -EOPNOTSUPP) {
+		printf("ED448 verify succeeded after failed self-test\n");
+		ret = -EFAULT;
+		goto out;
+	}
+	if (lc_ed448ph_verify(&phsig, digest, sizeof(digest), &pk) !=
+	    -EOPNOTSUPP) {
+		printf("ED448ph verify succeeded after failed self-test\n");
+		ret = -EFAULT;
+		goto out;
+	}
+
+out:
+	return !!ret;
+}
+#endif
+
 LC_TEST_FUNC(int, main, int argc, char *argv[])
 {
 	int ret = 0;
@@ -179,6 +220,11 @@ LC_TEST_FUNC(int, main, int argc, char *argv[])
 	ret = test_validate_status(
 		ret, lc_ed448_alg_status(lc_alg_operation_ed448_sigver), 1);
 	ret += test_print_status();
+
+#ifndef LC_FIPS140_DEBUG
+	/* Must be last: it marks the ED448 verification self-test failed */
+	ret += ed448_sigver_selftest_failed_tester();
+#endif
 
 	return ret;
 }

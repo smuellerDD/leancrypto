@@ -845,6 +845,9 @@ LC_INTERFACE_FUNCTION(int, lc_ed448ph_verify, const struct lc_ed448_sig *sig,
 	CKNULL(sig, -EINVAL);
 	CKNULL(pk, -EINVAL);
 
+	lc_ed448_verify_tester();
+	LC_SELFTEST_COMPLETED(LC_ALG_STATUS_ED448_SIGVER);
+
 	CKINT(curveed448_verify(sig->sig, pk->pk, msg, mlen, 1, NULL));
 
 out:
