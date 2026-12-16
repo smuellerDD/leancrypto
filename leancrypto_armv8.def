@@ -854,6 +854,7 @@ EXPORTS
 	lc_xdrbg256_drng_alloc
 	lc_xdrbg512_drng_alloc
 	lc_xof
+	lc_zeroize
 	shake128x2_armv8
 	shake256x2_armv8
 

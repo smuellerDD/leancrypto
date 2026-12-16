@@ -82,6 +82,31 @@ static inline void lc_memset_secure(void *s, int c, size_t n)
 	__asm__ __volatile__("" : : "r"(s) : "memory");
 }
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * @brief Zeroize a buffer held by the caller
+ *
+ * The buffer is erased by leancrypto itself with a store the compiler cannot
+ * remove. Use it for sensitive data that leancrypto returned to the caller and
+ * for which no context zeroization function exists, such as the key
+ * structures filled by the key generation functions (e.g. struct lc_kyber_sk,
+ * struct lc_dilithium_sk) or derived keys and shared secrets.
+ *
+ * Contexts are zeroized with the zeroization function of their type, e.g.
+ * lc_hash_zero or lc_aead_zero_free.
+ *
+ * @param [in] ptr Buffer to zeroize - a NULL pointer is ignored
+ * @param [in] len Length of the buffer in bytes
+ */
+void lc_zeroize(void *ptr, size_t len);
+
+#ifdef __cplusplus
+}
+#endif
+
 #if 0
 #include <stdio.h>
 
