@@ -82,6 +82,14 @@ static int dilithium_tester_official(void)
 	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
 	int ret = 0;
 
+	/* A missing seed is rejected */
+	if (lc_dilithium_keypair_from_seed(&ws->pk, &ws->sk, NULL, 32,
+					   DILITHIUM_TYPE) != -EINVAL) {
+		printf("Key generation from a NULL seed not rejected\n");
+		ret = 1;
+		goto out;
+	}
+
 	/* One-shot */
 	CKINT(lc_dilithium_keypair(&ws->pk, &ws->sk, lc_seeded_rng,
 				   DILITHIUM_TYPE));
