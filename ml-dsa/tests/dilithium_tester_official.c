@@ -89,6 +89,13 @@ static int dilithium_tester_official(void)
 				lc_seeded_rng));
 	CKINT(lc_dilithium_verify(&ws->sig, ws->msg, sizeof(ws->msg), &ws->pk));
 
+	/* Without an RNG context, the key generation uses the seeded RNG */
+	CKINT_LOG(lc_dilithium_keypair(&ws->pk, &ws->sk, NULL, DILITHIUM_TYPE),
+		  "Key generation without RNG context failed - ret %d\n", ret);
+	CKINT(lc_dilithium_sign(&ws->sig, ws->msg, sizeof(ws->msg), &ws->sk,
+				lc_seeded_rng));
+	CKINT(lc_dilithium_verify(&ws->sig, ws->msg, sizeof(ws->msg), &ws->pk));
+
 out:
 	LC_RELEASE_MEM(ws);
 	return ret;
