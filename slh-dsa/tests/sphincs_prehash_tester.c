@@ -61,6 +61,7 @@ static int lc_sphincs_test(const struct lc_sphincs_test *tc,
 		struct lc_sphincs_sig sig;
 		uint8_t digest[LC_SHA_MAX_SIZE_DIGEST];
 	};
+	LC_SPHINCS_CTX_ON_STACK(stream_ctx);
 	unsigned int rounds, i;
 	int ret = 0;
 	LC_SPHINCS_CTX_ON_STACK(ctx);
@@ -117,7 +118,39 @@ static int lc_sphincs_test(const struct lc_sphincs_test *tc,
 		}
 	}
 
+	/*
+	 * The init/update/final API calculates the SHAKE256 digest itself:
+	 * FIPS 205 section 10.2.2 requires 512 bits of output, which is what
+	 * the one-shot test above uses.
+	 */
+	if (t == LC_SPHINCS_REGRESSION) {
+		stream_ctx->sphincs_prehash_type = lc_shake256;
+		CKINT(lc_sphincs_sign_init(stream_ctx,
+					   (struct lc_sphincs_sk *)tc->sk));
+		CKINT(lc_sphincs_sign_update(stream_ctx, tc->msg,
+					     sizeof(tc->msg)));
+		CKINT(lc_sphincs_sign_final(&ws->sig, stream_ctx,
+					    (struct lc_sphincs_sk *)tc->sk,
+					    NULL));
+		if (lc_compare((uint8_t *)&ws->sig, tc->sig, sizeof(tc->sig),
+			       "SIG streaming")) {
+			ret = -EBADMSG;
+			goto out;
+		}
+		lc_sphincs_ctx_zero(stream_ctx);
+
+		stream_ctx->sphincs_prehash_type = lc_shake256;
+		CKINT(lc_sphincs_verify_init(stream_ctx,
+					     (struct lc_sphincs_pk *)tc->pk));
+		CKINT(lc_sphincs_verify_update(stream_ctx, tc->msg,
+					       sizeof(tc->msg)));
+		CKINT(lc_sphincs_verify_final((struct lc_sphincs_sig *)tc->sig,
+					      stream_ctx,
+					      (struct lc_sphincs_pk *)tc->pk));
+	}
+
 out:
+	lc_sphincs_ctx_zero(stream_ctx);
 	LC_RELEASE_MEM(ws);
 	return ret;
 }
