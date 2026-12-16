@@ -53,9 +53,9 @@ int gen_message_random(uint8_t R[LC_SPX_N], const uint8_t sk_prf[LC_SPX_N],
 	CKINT(lc_hash_set_digestsize(hash_ctx, LC_SPX_N));
 	lc_hash_final(hash_ctx, R);
 
-	lc_hash_zero(hash_ctx);
-
 out:
+	/* The hash state holds sk_prf, also when an error occurred */
+	lc_hash_zero(hash_ctx);
 	return ret;
 }
 
