@@ -92,8 +92,10 @@ static int lc_dilithium_sign_avx2_internal(struct lc_dilithium_sig *sig,
 	 * calculate the mu value.
 	 */
 	if (ctx->external_mu) {
-		if (ctx->external_mu_len != LC_DILITHIUM_CRHBYTES)
-			return -EINVAL;
+		if (ctx->external_mu_len != LC_DILITHIUM_CRHBYTES) {
+			ret = -EINVAL;
+			goto out;
+		}
 		memcpy(mu, ctx->external_mu, LC_DILITHIUM_CRHBYTES);
 	} else {
 		/*
