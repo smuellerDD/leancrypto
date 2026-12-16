@@ -357,6 +357,9 @@ LC_INTERFACE_FUNCTION(void, lc_hkdf_zero_free, struct lc_hkdf_ctx *hkdf_ctx)
 
 LC_INTERFACE_FUNCTION(void, lc_hkdf_zero, struct lc_hkdf_ctx *hkdf_ctx)
 {
+	if (!hkdf_ctx)
+		return;
+
 	/*
 	 * The use of this function implies that ->hmac_ctx is followed
 	 * immediately by the state buffer!

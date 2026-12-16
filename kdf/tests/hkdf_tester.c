@@ -198,6 +198,10 @@ static int hkdf_tester(void)
 	}
 	lc_hkdf_zero(hkdf);
 
+	/* Like the other zeroization functions, a NULL context is ignored */
+	lc_hkdf_zero(NULL);
+	lc_hkdf_zero_free(NULL);
+
 	return ret;
 }
 #pragma GCC diagnostic pop
