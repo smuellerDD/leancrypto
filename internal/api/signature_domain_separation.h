@@ -27,6 +27,22 @@
 extern "C" {
 #endif
 
+/*
+ * Values of the composite parameter: the traditional algorithm that is paired
+ * with ML-DSA, if any. The composite label depends on both, the ML-DSA NIST
+ * category and the traditional algorithm.
+ */
+#define LC_COMPOSITE_NONE 0
+#define LC_COMPOSITE_ED25519 1
+#define LC_COMPOSITE_ED448 2
+
+/* Obtain the composite type from a struct lc_dilithium_ctx */
+#define LC_DILITHIUM_COMPOSITE_TYPE(ctx)                                       \
+	((ctx)->composite_algorithm ?                                          \
+		 ((ctx)->composite_ed448 ? LC_COMPOSITE_ED448 :                \
+					   LC_COMPOSITE_ED25519) :             \
+		 LC_COMPOSITE_NONE)
+
 int signature_domain_separation(struct lc_hash_ctx *hash_ctx,
 				unsigned int ml_dsa_internal,
 				const struct lc_hash *signature_prehash_type,
@@ -39,7 +55,8 @@ int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
 int composite_signature_domain_separation(struct lc_hash_ctx *hash_ctx,
 					  const uint8_t *userctx,
 					  size_t userctxlen,
-					  uint8_t nist_category);
+					  uint8_t nist_category,
+					  uint8_t composite);
 
 #ifdef __cplusplus
 }
