@@ -148,10 +148,12 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_keypair_avx2,
 	LC_HASH_CTX_ON_STACK(shake256_ctx, lc_shake256);
 	LC_DECLARE_MEM(ws, struct keygen_workspace_avx2, 32);
 
-	if (!pk || !sk || !rng_ctx) {
+	if (!pk || !sk) {
 		ret = -EINVAL;
 		goto out;
 	}
+
+	lc_rng_check(&rng_ctx);
 
 	/* Get randomness for rho, rhoprime and key */
 	CKINT(lc_rng_generate(rng_ctx, NULL, 0, ws->seedbuf,
