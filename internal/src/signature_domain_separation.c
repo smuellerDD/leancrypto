@@ -133,17 +133,18 @@ int signature_ph_xof_digestsize(struct lc_hash_ctx *hash_ctx,
 }
 
 int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
-		      const struct lc_hash *signature_prehash_type, size_t mlen,
-		      uint8_t nist_category)
+		      const struct lc_hash *signature_prehash_type,
+		      const uint8_t *m, size_t mlen, uint8_t nist_category)
 {
 	/* If no hash is supplied, we have no HashML-DSA */
 	if (!signature_prehash_type)
 		return 0;
 
 	/*
-	 * The signature init/update/final operation will not work with the
-	 * check of mlen, as only when _final is invoked, the message length
-	 * is known.
+	 * The digest length is checked when the digest is provided with m.
+	 * The ML-DSA init/update/final operation sets up the domain separation
+	 * with m being NULL, as the digest is only provided with the update
+	 * call. In this case, the length cannot be checked here.
 	 *
 	 * As defined in FIPS 204, section 5.4 requires
 	 * "... the digest that is signed needs to be generated using an
@@ -152,16 +153,17 @@ int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
 	 * collision and second preimage attacks ... Obtaining at least λ bits
 	 * of classical security strength against collision attacks requires
 	 * that the digest to be signed be at least 2λ bits in length."
-	 * This requirement implies in the following definitions.
+	 * This requirement implies in the following definitions. FIPS 204
+	 * section 5.4.1 and FIPS 205 section 10.2.2 define the digest of
+	 * SHAKE128 to be 256 bits and the digest of SHAKE256 to be 512 bits.
 	 */
-	(void)mlen;
 
 	switch (nist_category) {
 	case 1:
 #ifdef LC_SHA2_256
 		if (signature_prehash_type == lc_sha256) {
-			// if (mlen != LC_SHA256_SIZE_DIGEST)
-			// 	return -EOPNOTSUPP;
+			if (m && mlen != LC_SHA256_SIZE_DIGEST)
+				return -EOPNOTSUPP;
 			lc_hash_update(hash_ctx, sha256_oid_der,
 				       sizeof(sha256_oid_der));
 			return 0;
@@ -169,16 +171,16 @@ int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
 #endif
 #ifdef LC_SHA3
 		if (signature_prehash_type == lc_sha3_256) {
-			// if (mlen != LC_SHA3_256_SIZE_DIGEST)
-			// 	return -EOPNOTSUPP;
+			if (m && mlen != LC_SHA3_256_SIZE_DIGEST)
+				return -EOPNOTSUPP;
 			lc_hash_update(hash_ctx, sha3_256_oid_der,
 				       sizeof(sha3_256_oid_der));
 			return 0;
 		}
 		if (signature_prehash_type == lc_shake128) {
 			/* FIPS 204 section 5.4.1 */
-			// if (mlen != 32)
-			// 	return -EOPNOTSUPP;
+			if (m && mlen != 32)
+				return -EOPNOTSUPP;
 			lc_hash_update(hash_ctx, shake128_oid_der,
 				       sizeof(shake128_oid_der));
 			return 0;
@@ -189,8 +191,8 @@ int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
 	case 3:
 #ifdef LC_SHA3
 		if (signature_prehash_type == lc_sha3_384) {
-			// if (mlen != LC_SHA3_384_SIZE_DIGEST)
-			// 	return -EOPNOTSUPP;
+			if (m && mlen != LC_SHA3_384_SIZE_DIGEST)
+				return -EOPNOTSUPP;
 			lc_hash_update(hash_ctx, sha3_384_oid_der,
 				       sizeof(sha3_384_oid_der));
 			return 0;
@@ -198,8 +200,8 @@ int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
 #endif
 #ifdef LC_SHA2_512
 		if (signature_prehash_type == lc_sha384) {
-			// if (mlen != LC_SHA384_SIZE_DIGEST)
-			// 	return -EOPNOTSUPP;
+			if (m && mlen != LC_SHA384_SIZE_DIGEST)
+				return -EOPNOTSUPP;
 			lc_hash_update(hash_ctx, sha384_oid_der,
 				       sizeof(sha384_oid_der));
 			return 0;
@@ -210,8 +212,8 @@ int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
 	case 5:
 #ifdef LC_SHA2_512
 		if (signature_prehash_type == lc_sha512) {
-			// if (mlen != LC_SHA512_SIZE_DIGEST)
-			// 	return -EOPNOTSUPP;
+			if (m && mlen != LC_SHA512_SIZE_DIGEST)
+				return -EOPNOTSUPP;
 			lc_hash_update(hash_ctx, sha512_oid_der,
 				       sizeof(sha512_oid_der));
 			return 0;
@@ -219,21 +221,15 @@ int signature_ph_oids(struct lc_hash_ctx *hash_ctx,
 #endif
 #ifdef LC_SHA3
 		if (signature_prehash_type == lc_sha3_512) {
-			// if (mlen != LC_SHA3_512_SIZE_DIGEST)
-			// 	return -EOPNOTSUPP;
+			if (m && mlen != LC_SHA3_512_SIZE_DIGEST)
+				return -EOPNOTSUPP;
 			lc_hash_update(hash_ctx, sha3_512_oid_der,
 				       sizeof(sha3_512_oid_der));
 			return 0;
 		} else if (signature_prehash_type == lc_shake256) {
 			/* FIPS 204 section 5.4.1 */
-			/*
-			 * TODO: mlen must be >= 64 to comply with the
-			 * aforementioned requirement - unfortunately we can
-			 * only check mlen at the end of the signature
-			 * operation - shall this be implemented?
-			 */
-			// if (mlen != 64)
-			// 	return -EOPNOTSUPP;
+			if (m && mlen != 64)
+				return -EOPNOTSUPP;
 			lc_hash_update(hash_ctx, shake256_oid_der,
 				       sizeof(shake256_oid_der));
 			return 0;
@@ -309,7 +305,7 @@ out:
 static int standalone_signature_domain_separation(
 	struct lc_hash_ctx *hash_ctx,
 	const struct lc_hash *signature_prehash_type, const uint8_t *userctx,
-	size_t userctxlen, size_t mlen, uint8_t nist_category)
+	size_t userctxlen, const uint8_t *m, size_t mlen, uint8_t nist_category)
 {
 	int ret;
 	uint8_t domainseparation[2];
@@ -320,7 +316,7 @@ static int standalone_signature_domain_separation(
 	lc_hash_update(hash_ctx, domainseparation, sizeof(domainseparation));
 	lc_hash_update(hash_ctx, userctx, userctxlen);
 
-	CKINT(signature_ph_oids(hash_ctx, signature_prehash_type, mlen,
+	CKINT(signature_ph_oids(hash_ctx, signature_prehash_type, m, mlen,
 				nist_category));
 
 out:
@@ -381,7 +377,8 @@ int signature_domain_separation(struct lc_hash_ctx *hash_ctx,
 		 * BytesToBits(IntegerToBytes(0, 1) || IntegerToBytes(|Label|, 1) || Label
 		 */
 		CKINT(standalone_signature_domain_separation(
-			hash_ctx, 0, label, labellen, mlen, nist_category));
+			hash_ctx, 0, label, labellen, m, mlen,
+			nist_category));
 
 		/*
 		 * Set the Composite domain separation:
@@ -396,7 +393,7 @@ int signature_domain_separation(struct lc_hash_ctx *hash_ctx,
 		 */
 		CKINT(standalone_signature_domain_separation(
 			hash_ctx, signature_prehash_type, userctx, userctxlen,
-			mlen, nist_category));
+			m, mlen, nist_category));
 	}
 
 out:
