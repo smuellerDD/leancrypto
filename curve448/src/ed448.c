@@ -53,7 +53,7 @@
 static int lc_ed448_keypair_nocheck(struct lc_ed448_pk *pk,
 				    struct lc_ed448_sk *sk,
 				    struct lc_rng_ctx *rng_ctx);
-static void lc_ed448_keypair_selftest(void)
+static int _lc_ed448_keypair_selftest(void)
 {
 	LC_FIPS_RODATA_SECTION
 	static const uint8_t sk_exp[] = {
@@ -127,16 +127,26 @@ static void lc_ed448_keypair_selftest(void)
 	int ret;
 	LC_SELFTEST_DRNG_CTX_ON_STACK(selftest_rng);
 
-	LC_SELFTEST_RUN(LC_ALG_STATUS_ED448_KEYGEN);
-
-	lc_ed448_keypair_nocheck(&pk, &sk, selftest_rng);
+	CKINT(lc_ed448_keypair_nocheck(&pk, &sk, selftest_rng));
 	if (lc_compare_selftest(LC_ALG_STATUS_ED448_KEYGEN, pk.pk, pk_exp,
 				sizeof(pk_exp), "ED448 keypair pubkey\n"))
-		return;
+		goto out;
 
-out:
 	lc_compare_selftest(LC_ALG_STATUS_ED448_KEYGEN, sk.sk, sk_exp,
 			    sizeof(sk.sk), "ED448 keypair seckey\n");
+
+out:
+	lc_rng_zero(selftest_rng);
+	return ret;
+}
+
+static void lc_ed448_keypair_selftest(void)
+{
+	LC_SELFTEST_RUN(LC_ALG_STATUS_ED448_KEYGEN);
+	if (_lc_ed448_keypair_selftest() < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_ED448_KEYGEN);
+	}
 }
 
 static int lc_ed448_sign_nocheck(struct lc_ed448_sig *sig, const uint8_t *msg,
