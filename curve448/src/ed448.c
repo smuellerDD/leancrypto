@@ -408,6 +408,11 @@ curveed448_sign_internal(uint8_t signature[LC_ED448_SIGBYTES],
 			 struct lc_dilithium_ed448_ctx *composite_ml_dsa_ctx)
 {
 	curve448_scalar_t secret_scalar, nonce_scalar, challenge_scalar;
+	/* Expanded secret key */
+	struct {
+		uint8_t secret_scalar_ser[LC_ED448_SECRETKEYBYTES];
+		uint8_t seed[LC_ED448_SECRETKEYBYTES];
+	} __attribute__((packed)) expanded;
 	struct lc_dilithium_ctx *dilithium_ctx = NULL;
 	uint8_t nonce_point[LC_ED448_PUBLICKEYBYTES] = { 0 };
 	const uint8_t *msg_prefix = NULL;
@@ -435,11 +440,6 @@ curveed448_sign_internal(uint8_t signature[LC_ED448_SIGBYTES],
 
 	{
 		/* Schedule the secret key */
-		struct {
-			uint8_t secret_scalar_ser[LC_ED448_SECRETKEYBYTES];
-			uint8_t seed[LC_ED448_SECRETKEYBYTES];
-		} __attribute__((packed)) expanded;
-
 		CKINT(lc_xof(lc_shake256, privkey, LC_ED448_SECRETKEYBYTES,
 			     (uint8_t *)&expanded, sizeof(expanded)));
 
@@ -551,6 +551,7 @@ out:
 	curve448_scalar_destroy(nonce_scalar);
 	curve448_scalar_destroy(challenge_scalar);
 	lc_memset_secure(nonce_point, 0, sizeof(nonce_point));
+	lc_memset_secure(&expanded, 0, sizeof(expanded));
 	lc_hash_zero(shake256_ctx);
 	return ret;
 }
