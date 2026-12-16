@@ -395,7 +395,12 @@ int lc_ed25519_sign_internal(
 	CKINT(lc_hash_init(hash_ctx));
 	lc_ed25519_dom2(hash_ctx, prehash);
 
-	if (rng_ctx) {
+	/*
+	 * FIPS 186-5 section 7.6 derives the nonce from the private key and the
+	 * message only. The non-deterministic nonce is therefore not used in
+	 * FIPS mode, where the RNG is ignored.
+	 */
+	if (rng_ctx && !fips140_mode_enabled()) {
 		/* r = hash(k || K || noise || pad || M) (mod q) */
 		lc_hash_update(hash_ctx, az, LC_SHA512_SIZE_DIGEST);
 		CKINT(lc_rng_generate(rng_ctx, NULL, 0, nonce, 32));
