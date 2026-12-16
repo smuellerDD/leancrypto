@@ -21,6 +21,7 @@
 #include "lc_init.h"
 #include "lc_sha512.h"
 #include "compare.h"
+#include "fips_mode.h"
 #include "selftest_rng.h"
 #include "ret_checkers.h"
 #include "test_helper_common.h"
@@ -252,6 +253,57 @@ out:
 	return ret ? 1 : 0;
 }
 
+#ifndef LC_FIPS140_DEBUG
+/*
+ * FIPS 186-5 EdDSA signature generation is deterministic: in FIPS mode, a
+ * signature generated with an RNG must be identical to the signature
+ * generated without one. This test enables FIPS mode and must run last.
+ */
+static int ed25519_fips_deterministic_tester(void)
+{
+	struct lc_ed25519_pk pk;
+	struct lc_ed25519_sk sk;
+	struct lc_ed25519_sig sig_det, sig_rng;
+	uint8_t digest[LC_SHA512_SIZE_DIGEST];
+	const uint8_t msg[] = { 0x01, 0x02, 0x03 };
+	int ret;
+	LC_SELFTEST_DRNG_CTX_ON_STACK(selftest_rng);
+
+	CKINT(lc_ed25519_keypair(&pk, &sk, selftest_rng));
+	CKINT(lc_hash(lc_sha512, msg, sizeof(msg), digest));
+
+	/* Outside FIPS mode, the RNG makes the signature non-deterministic */
+	CKINT(lc_ed25519_sign(&sig_det, msg, sizeof(msg), &sk, NULL));
+	CKINT(lc_ed25519_sign(&sig_rng, msg, sizeof(msg), &sk, selftest_rng));
+	CKINT(lc_ed25519_verify(&sig_rng, msg, sizeof(msg), &pk));
+	if (!memcmp(sig_det.sig, sig_rng.sig, sizeof(sig_det.sig))) {
+		printf("Ed25519: RNG not used outside FIPS mode\n");
+		ret = -EFAULT;
+		goto out;
+	}
+
+	fips140_mode_enable();
+
+	CKINT(lc_ed25519_sign(&sig_rng, msg, sizeof(msg), &sk, selftest_rng));
+	if (memcmp(sig_det.sig, sig_rng.sig, sizeof(sig_det.sig))) {
+		printf("Ed25519: signature with RNG differs in FIPS mode\n");
+		ret = -EFAULT;
+		goto out;
+	}
+
+	CKINT(lc_ed25519ph_sign(&sig_det, digest, sizeof(digest), &sk, NULL));
+	CKINT(lc_ed25519ph_sign(&sig_rng, digest, sizeof(digest), &sk,
+				selftest_rng));
+	if (memcmp(sig_det.sig, sig_rng.sig, sizeof(sig_det.sig))) {
+		printf("Ed25519ph: signature with RNG differs in FIPS mode\n");
+		ret = -EFAULT;
+	}
+
+out:
+	return ret ? 1 : 0;
+}
+#endif
+
 LC_TEST_FUNC(int, main, int argc, char *argv[])
 {
 	int ret = lc_init(LC_INIT_NON_PQC_ENABLED);
@@ -284,6 +336,12 @@ LC_TEST_FUNC(int, main, int argc, char *argv[])
 		ret, lc_ed25519_alg_status(lc_alg_operation_ed25519_siggen), 1);
 	ret = test_validate_status(
 		ret, lc_ed25519_alg_status(lc_alg_operation_ed25519_sigver), 1);
+
+#ifndef LC_FIPS140_DEBUG
+	/* Enables FIPS mode: keep it last */
+	ret += ed25519_fips_deterministic_tester();
+#endif
+
 	ret += test_print_status();
 
 	return ret;
