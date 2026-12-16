@@ -105,7 +105,7 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_pk_from_sk_avx2,
 		      const struct lc_dilithium_sk *sk)
 {
 	uint8_t *rho, *pubkey;
-	int ret;
+	int ret = 0;
 	LC_DECLARE_MEM(ws, struct keygen_workspace_avx2, 32);
 
 	CKNULL(pk, -EINVAL);
@@ -128,7 +128,13 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_pk_from_sk_avx2,
 	unpoison(pk->pk, sizeof(pk->pk));
 	unpoison(sk->sk, sizeof(sk->sk));
 
-	CKINT(lc_dilithium_pct_fips(pk, sk));
+	/*
+	 * Check that the keys are a pair. This is no key generation: a failure
+	 * is an error of this call and must not mark the key generation as
+	 * failed, so do not use the repeating key generation PCT.
+	 */
+	if (fips140_mode_enabled())
+		CKINT(_lc_dilithium_pct_fips(pk, sk));
 
 out:
 	LC_RELEASE_MEM(ws);
