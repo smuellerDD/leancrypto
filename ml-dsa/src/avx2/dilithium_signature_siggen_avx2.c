@@ -322,7 +322,8 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_sign_ctx_avx2,
 		CKINT(signature_domain_separation(
 			&ctx->dilithium_hash_ctx, ctx->ml_dsa_internal,
 			ctx->dilithium_prehash_type, ctx->userctx,
-			ctx->userctxlen, m, mlen, ctx->composite_algorithm,
+			ctx->userctxlen, m, mlen,
+			LC_DILITHIUM_COMPOSITE_TYPE(ctx),
 			LC_DILITHIUM_NIST_CATEGORY));
 	}
 
@@ -373,7 +374,8 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_sign_init_avx2,
 	CKINT(signature_domain_separation(
 		&ctx->dilithium_hash_ctx, ctx->ml_dsa_internal,
 		ctx->dilithium_prehash_type, ctx->userctx, ctx->userctxlen,
-		NULL, 0, ctx->composite_algorithm, LC_DILITHIUM_NIST_CATEGORY));
+		NULL, 0, LC_DILITHIUM_COMPOSITE_TYPE(ctx),
+		LC_DILITHIUM_NIST_CATEGORY));
 
 out:
 	return ret;

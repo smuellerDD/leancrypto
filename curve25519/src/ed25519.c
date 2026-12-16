@@ -400,7 +400,7 @@ int lc_ed25519_sign_internal(
 		CKINT(composite_signature_domain_separation(
 			hash_ctx, dilithium_ctx->userctx,
 			dilithium_ctx->userctxlen,
-			dilithium_ctx->nist_category));
+			dilithium_ctx->nist_category, LC_COMPOSITE_ED25519));
 	}
 
 	/* If there is any prefix, apply it now */
@@ -424,7 +424,7 @@ int lc_ed25519_sign_internal(
 		CKINT(composite_signature_domain_separation(
 			hash_ctx, dilithium_ctx->userctx,
 			dilithium_ctx->userctxlen,
-			dilithium_ctx->nist_category));
+			dilithium_ctx->nist_category, LC_COMPOSITE_ED25519));
 	}
 
 	/* If there is any prefix, apply it now */
@@ -640,7 +640,7 @@ int lc_ed25519_verify_internal(
 		CKINT(composite_signature_domain_separation(
 			hash_ctx, dilithium_ctx->userctx,
 			dilithium_ctx->userctxlen,
-			dilithium_ctx->nist_category));
+			dilithium_ctx->nist_category, LC_COMPOSITE_ED25519));
 	}
 
 	/* If there is any prefix, apply it now */

@@ -562,6 +562,22 @@ if get_option('dilithium_87').enabled() and dilithium_all_enabled == true
 		     args : [ 'c' ], timeout: 1000, is_parallel: false,
 		     suite: performance)
 	endif
+
+	if (get_option('dilithium_ed25519').enabled() or
+	    get_option('dilithium_ed448').enabled())
+		composite_label_tester = executable('composite_label_tester',
+					[ 'composite_label_tester.c',
+					  internal_src ],
+					include_directories: [
+						include_dirs,
+						include_internal_dirs,
+						include_dilithium_internal
+					], dependencies: leancrypto_static_lib
+					)
+		test('Composite ML-DSA Labels', composite_label_tester,
+		     suite: regression,
+		     should_fail: fips140_negative_expect_fail)
+	endif
 endif
 
 if get_option('dilithium_65').enabled() and dilithium_all_enabled == true

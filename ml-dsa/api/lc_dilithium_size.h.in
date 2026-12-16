@@ -203,7 +203,8 @@ struct @dilithium_name@_sig {
 	(name)->external_mu = NULL;                                            \
 	(name)->external_mu_len = 0;                                           \
 	(name)->nist_category = 0;                                             \
-	(name)->composite_algorithm = 0;
+	(name)->composite_algorithm = 0;                                       \
+	(name)->composite_ed448 = 0;
 
 #define LC_DILITHIUM_SET_CTX(name)                                             \
 	LC_DILITHIUM_CTX_INIT_HASH(name);                                      \

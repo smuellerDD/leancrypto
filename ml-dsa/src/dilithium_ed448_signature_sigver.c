@@ -97,6 +97,7 @@ LC_INTERFACE_FUNCTION(int, lc_dilithium_ed448_verify_final,
 
 	dilithium_ctx = &ctx->dilithium_ctx;
 	dilithium_ctx->nist_category = LC_DILITHIUM_NIST_CATEGORY;
+	dilithium_ctx->composite_ed448 = 1;
 	hash_ctx = &dilithium_ctx->dilithium_hash_ctx;
 
 	/* Calculate PH(M) */
