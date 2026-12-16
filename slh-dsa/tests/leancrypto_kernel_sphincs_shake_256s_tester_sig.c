@@ -120,6 +120,32 @@ err:
 	return err;
 }
 
+/*
+ * The algorithm name states HashSLH-DSA with the default hash of
+ * lc_sphincs_sign_init. Verify the signature created with the kernel crypto
+ * API using the leancrypto HashSLH-DSA API.
+ */
+static int lc_test_hash_slh_dsa(const struct lc_sphincs_test *vector)
+{
+	int ret;
+	LC_SPHINCS_CTX_ON_STACK(ctx);
+
+	ret = lc_sphincs_verify_init(ctx, (struct lc_sphincs_pk *)vector->pk);
+	if (ret)
+		goto out;
+	ret = lc_sphincs_verify_update(ctx, vector->msg, sizeof(vector->msg));
+	if (ret)
+		goto out;
+	ret = lc_sphincs_verify_final((struct lc_sphincs_sig *)vector->sig, ctx,
+				      (struct lc_sphincs_pk *)vector->pk);
+
+	pr_info("HashSLH-DSA verification result %d\n", ret);
+
+out:
+	lc_sphincs_ctx_zero(ctx);
+	return ret;
+}
+
 static int lc_sphincs_tester(void)
 {
 	static const struct lc_sphincs_test *vector = &tests[0];
@@ -149,6 +175,12 @@ static int lc_sphincs_tester(void)
 	ret = lc_test_sigver(LC_SPHINCS_IMPL_NAME, v);
 	if (ret) {
 		pr_err("Verification of generated signature failed\n");
+		goto out;
+	}
+
+	ret = lc_test_hash_slh_dsa(v);
+	if (ret) {
+		pr_err("Generated signature is no HashSLH-DSA signature\n");
 		goto out;
 	}
 

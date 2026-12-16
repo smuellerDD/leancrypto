@@ -56,6 +56,7 @@ static int lc_kernel_sphincs_sign(struct crypto_sig *tfm, const void *src,
 	uint8_t *sig_ptr;
 	size_t sig_len;
 	int ret;
+	LC_SPHINCS_CTX_ON_STACK(sphincs_ctx);
 
 	if (unlikely(ctx->key_type != lc_kernel_sphincs_key_sk))
 		return -EINVAL;
@@ -68,7 +69,18 @@ static int lc_kernel_sphincs_sign(struct crypto_sig *tfm, const void *src,
 	if (!sig)
 		return -ENOMEM;
 
-	ret = lc_sphincs_sign(sig, src, slen, &ctx->sk, lc_seeded_rng);
+	/*
+	 * Use HashSLH-DSA with the default hash of lc_sphincs_sign_init as
+	 * stated by the algorithm name. This is the same algorithm as the
+	 * akcipher implementation uses.
+	 */
+	ret = lc_sphincs_sign_init(sphincs_ctx, &ctx->sk);
+	if (ret)
+		goto out;
+	ret = lc_sphincs_sign_update(sphincs_ctx, src, slen);
+	if (ret)
+		goto out;
+	ret = lc_sphincs_sign_final(sig, sphincs_ctx, &ctx->sk, lc_seeded_rng);
 	if (ret)
 		goto out;
 
@@ -79,6 +91,7 @@ static int lc_kernel_sphincs_sign(struct crypto_sig *tfm, const void *src,
 	memcpy(dst, sig_ptr, sig_len);
 
 out:
+	lc_sphincs_ctx_zero(sphincs_ctx);
 	free_zero(sig);
 	return ret;
 }
@@ -94,6 +107,7 @@ static int lc_kernel_sphincs_verify(struct crypto_sig *tfm, const void *src,
 	size_t sig_len;
 	enum lc_sphincs_type type;
 	int ret;
+	LC_SPHINCS_CTX_ON_STACK(sphincs_ctx);
 
 	if (unlikely(ctx->key_type != lc_kernel_sphincs_key_pk))
 		return -EINVAL;
@@ -111,9 +125,17 @@ static int lc_kernel_sphincs_verify(struct crypto_sig *tfm, const void *src,
 	if (ret)
 		goto out;
 
-	ret = lc_sphincs_verify(sig, msg, msg_len, &ctx->pk);
+	/* HashSLH-DSA as stated by the algorithm name, see sign operation */
+	ret = lc_sphincs_verify_init(sphincs_ctx, &ctx->pk);
+	if (ret)
+		goto out;
+	ret = lc_sphincs_verify_update(sphincs_ctx, msg, msg_len);
+	if (ret)
+		goto out;
+	ret = lc_sphincs_verify_final(sig, sphincs_ctx, &ctx->pk);
 
 out:
+	lc_sphincs_ctx_zero(sphincs_ctx);
 	free_zero(sig);
 	return ret;
 }
