@@ -20,6 +20,7 @@
 #ifndef ED448_PCT_H
 #define ED448_PCT_H
 
+#include "ed448_ctx.h"
 #include "fips_mode.h"
 #include "ret_checkers.h"
 #include "small_stack_support.h"
@@ -39,8 +40,14 @@ static inline int _lc_ed448_pct_fips(const struct lc_ed448_pk *pk,
 	int ret;
 	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
 
-	CKINT(lc_ed448_sign(&ws->sig, ws->m, sizeof(ws->m), sk, lc_seeded_rng));
-	CKINT(lc_ed448_verify(&ws->sig, ws->m, sizeof(ws->m), pk));
+	/*
+	 * Not lc_ed448_sign/lc_ed448_verify: they refuse to operate unless
+	 * non-PQC algorithms are enabled, which would fail the PCT of the
+	 * ML-DSA-Ed448 key generation.
+	 */
+	CKINT(lc_ed448_sign_ctx(&ws->sig, ws->m, sizeof(ws->m), sk,
+				lc_seeded_rng, NULL));
+	CKINT(lc_ed448_verify_ctx(&ws->sig, ws->m, sizeof(ws->m), pk, NULL));
 
 out:
 	LC_RELEASE_MEM(ws);

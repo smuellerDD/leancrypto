@@ -545,8 +545,22 @@ if get_option('dilithium_87').enabled() and dilithium_all_enabled == true
 					],
 					dependencies: leancrypto
 					)
+		# ML-DSA-Ed448 keygen in FIPS mode (Ed448 PCT)
+		dilithium_ed448_keygen_fips_tester = executable('dilithium_ed448_keygen_fips_tester',
+					[ 'dilithium_ed448_keygen_fips_tester.c',
+					  internal_src ],
+					include_directories: [
+						include_dirs,
+						include_internal_dirs,
+						include_dilithium_internal
+					],
+					dependencies: [ leancrypto_fips, fips_integrity_hasher_dep ]
+					)
 		test('Dilithium-ED448 Signature', dilithium_ed448_tester,
 		     suite: regression)
+		test('Dilithium-ED448 FIPS keygen',
+		     dilithium_ed448_keygen_fips_tester, suite: regression,
+		     should_fail: fips140_negative_expect_fail)
 		test('Dilithium-ED448 IUF Signature', dilithium_ed448_iuf_tester,
 		     suite: regression,
 		     should_fail: fips140_negative_expect_fail)
