@@ -29,7 +29,8 @@ LC_INTERFACE_FUNCTION(int, lc_hqc_keypair, struct lc_hqc_pk *pk,
 {
 	if (lc_cpu_feature_available() &
 	    ((LC_CPU_FEATURE_INTEL_AVX2 | LC_CPU_FEATURE_INTEL_PCLMUL))) {
-		hqc_kem_keygen_selftest(lc_hqc_keypair_avx2);
+		hqc_kem_keygen_selftest_fallback(lc_hqc_keypair_avx2,
+						 lc_hqc_keypair_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_HQC_KEYGEN);
 
 		return lc_hqc_keypair_avx2(pk, sk, rng_ctx);
@@ -45,7 +46,8 @@ LC_INTERFACE_FUNCTION(int, lc_hqc_keypair_from_seed, struct lc_hqc_pk *pk,
 {
 	if (lc_cpu_feature_available() &
 	    (LC_CPU_FEATURE_INTEL_AVX2 | LC_CPU_FEATURE_INTEL_PCLMUL)) {
-		hqc_kem_keygen_selftest(lc_hqc_keypair_avx2);
+		hqc_kem_keygen_selftest_fallback(lc_hqc_keypair_avx2,
+						 lc_hqc_keypair_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_HQC_KEYGEN);
 
 		return lc_hqc_keypair_from_seed_avx2(pk, sk, seed, seedlen);
@@ -62,7 +64,8 @@ LC_INTERFACE_FUNCTION(int, lc_hqc_enc_internal, struct lc_hqc_ct *ct,
 {
 	if (lc_cpu_feature_available() &
 	    (LC_CPU_FEATURE_INTEL_AVX2 | LC_CPU_FEATURE_INTEL_PCLMUL)) {
-		hqc_kem_enc_selftest(lc_hqc_enc_internal_avx2);
+		hqc_kem_enc_selftest_fallback(lc_hqc_enc_internal_avx2,
+					      lc_hqc_enc_internal_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_HQC_ENC);
 
 		return lc_hqc_enc_internal_avx2(ct, ss, pk, rng_ctx);
@@ -78,7 +81,8 @@ LC_INTERFACE_FUNCTION(int, lc_hqc_enc, struct lc_hqc_ct *ct,
 {
 	if (lc_cpu_feature_available() &
 	    (LC_CPU_FEATURE_INTEL_AVX2 | LC_CPU_FEATURE_INTEL_PCLMUL)) {
-		hqc_kem_enc_selftest(lc_hqc_enc_internal_avx2);
+		hqc_kem_enc_selftest_fallback(lc_hqc_enc_internal_avx2,
+					      lc_hqc_enc_internal_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_HQC_ENC);
 
 		return lc_hqc_enc_avx2(ct, ss, pk);
@@ -94,7 +98,8 @@ LC_INTERFACE_FUNCTION(int, lc_hqc_enc_kdf, struct lc_hqc_ct *ct, uint8_t *ss,
 {
 	if (lc_cpu_feature_available() &
 	    (LC_CPU_FEATURE_INTEL_AVX2 | LC_CPU_FEATURE_INTEL_PCLMUL)) {
-		hqc_kem_enc_selftest(lc_hqc_enc_internal_avx2);
+		hqc_kem_enc_selftest_fallback(lc_hqc_enc_internal_avx2,
+					      lc_hqc_enc_internal_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_HQC_ENC);
 
 		return lc_hqc_enc_kdf_avx2(ct, ss, ss_len, pk);
@@ -110,7 +115,7 @@ LC_INTERFACE_FUNCTION(int, lc_hqc_dec, struct lc_hqc_ss *ss,
 {
 	if (lc_cpu_feature_available() &
 	    (LC_CPU_FEATURE_INTEL_AVX2 | LC_CPU_FEATURE_INTEL_PCLMUL)) {
-		hqc_kem_dec_selftest(lc_hqc_dec_avx2);
+		hqc_kem_dec_selftest_fallback(lc_hqc_dec_avx2, lc_hqc_dec_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_HQC_DEC);
 
 		return lc_hqc_dec_avx2(ss, ct, sk);
@@ -126,7 +131,7 @@ LC_INTERFACE_FUNCTION(int, lc_hqc_dec_kdf, uint8_t *ss, size_t ss_len,
 {
 	if (lc_cpu_feature_available() &
 	    (LC_CPU_FEATURE_INTEL_AVX2 | LC_CPU_FEATURE_INTEL_PCLMUL)) {
-		hqc_kem_dec_selftest(lc_hqc_dec_avx2);
+		hqc_kem_dec_selftest_fallback(lc_hqc_dec_avx2, lc_hqc_dec_c);
 		LC_SELFTEST_COMPLETED(LC_ALG_STATUS_HQC_DEC);
 
 		return lc_hqc_dec_kdf_avx2(ss, ss_len, ct, sk);

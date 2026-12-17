@@ -91,6 +91,9 @@ extern "C" {
 #define hqc_kem_keygen_selftest HQC_F(hqc_kem_keygen_selftest)
 #define hqc_kem_enc_selftest HQC_F(hqc_kem_enc_selftest)
 #define hqc_kem_dec_selftest HQC_F(hqc_kem_dec_selftest)
+#define hqc_kem_keygen_selftest_fallback HQC_F(hqc_kem_keygen_selftest_fallback)
+#define hqc_kem_enc_selftest_fallback HQC_F(hqc_kem_enc_selftest_fallback)
+#define hqc_kem_dec_selftest_fallback HQC_F(hqc_kem_dec_selftest_fallback)
 
 #define fft HQC_F(fft)
 #define fft_retrieve_error_poly HQC_F(fft_retrieve_error_poly)
