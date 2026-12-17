@@ -35,12 +35,19 @@
 #include "lc_status.h"
 #include "ret_checkers.h"
 #include "status_algorithms.h"
+#include "timecop.h"
 #include "visibility.h"
 
 static int buf_is_zero(const void *buf, size_t len)
 {
 	const uint8_t *p = buf;
 	size_t i;
+
+	/*
+	 * The timecop build marks key material as undefined for valgrind; this
+	 * check reads it on purpose.
+	 */
+	unpoison(buf, len);
 
 	for (i = 0; i < len; i++) {
 		if (p[i])
