@@ -78,6 +78,24 @@ if (get_option('sha3').enabled() and
 	     should_fail: fips140_negative_expect_fail)
 	test('FIPS degraded mode', fips_degraded_mode, suite: regression,
 	     should_fail: fips140_negative_expect_fail)
+
+	if (get_option('aes_cbc').enabled() and
+	    get_option('aes_gcm').enabled() and
+	    get_option('kmac').enabled() and
+	    get_option('drbg_hmac').enabled() and
+	    get_option('sha2-256').enabled() and
+	    get_option('sha2-512').enabled())
+		zeroise_error_state = executable('zeroise_error_state_tester',
+				   [ 'zeroise_error_state_tester.c',
+				     internal_src ],
+				   include_directories: [ include_dirs,
+							  include_internal_dirs ],
+				   dependencies: leancrypto_static_lib,
+				  )
+		test('Zeroisation in error state', zeroise_error_state,
+		     suite: regression,
+		     should_fail: fips140_negative_expect_fail)
+	endif
 endif
 
 if ((get_option('dilithium_87').enabled() or
