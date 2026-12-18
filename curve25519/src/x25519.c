@@ -126,7 +126,8 @@ out:
 	return ret;
 }
 
-static void lc_x25519_ss_selftest(void)
+static int _lc_x25519_ss_selftest(int (*_crypto_scalarmult_curve25519)(
+	uint8_t *q, const uint8_t *n, const uint8_t *p))
 {
 	/*
 	 * Test vector is
@@ -180,12 +181,36 @@ static void lc_x25519_ss_selftest(void)
 		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	};
 	uint8_t out[sizeof(exp)];
+	int ret;
+
+	CKINT(_crypto_scalarmult_curve25519(out, scalar, p1));
+	lc_compare_selftest(LC_ALG_STATUS_X25519_SS, out, exp, sizeof(exp),
+			    "X25519 scalar multiplication\n");
+
+out:
+	return ret;
+}
+
+static void lc_x25519_ss_selftest(void)
+{
+	int ret;
 
 	LC_SELFTEST_RUN(LC_ALG_STATUS_X25519_SS);
 
-	crypto_scalarmult_curve25519(out, scalar, p1);
-	lc_compare_selftest(LC_ALG_STATUS_X25519_SS, out, exp, sizeof(exp),
-			    "X25519 scalar multiplication\n");
+	CKINT(_lc_x25519_ss_selftest(crypto_scalarmult_curve25519));
+#ifdef LINUX_KERNEL
+	/*
+	 * Also test the C fallback implementation: in the Linux kernel,
+	 * may_use_simd() can change the selected implementation at runtime.
+	 */
+	CKINT(_lc_x25519_ss_selftest(crypto_scalarmult_curve25519_c));
+#endif
+
+out:
+	if (ret < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_X25519_SS);
+	}
 }
 
 int lc_x25519_ss_internal(struct lc_x25519_ss *ss,

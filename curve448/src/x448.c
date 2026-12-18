@@ -27,10 +27,17 @@
 #include "visibility.h"
 #include "x448_internal.h"
 #include "x448_scalarmult.h"
+#include "x448_scalarmult_c.h"
 
-static int lc_x448_keypair_nocheck(struct lc_x448_pk *pk, struct lc_x448_sk *sk,
-				   struct lc_rng_ctx *rng_ctx);
-static void lc_x448_keypair_selftest(void)
+static int
+lc_x448_keypair_nocheck(struct lc_x448_pk *pk, struct lc_x448_sk *sk,
+			struct lc_rng_ctx *rng_ctx,
+			int (*_x448_derive_public_key)(
+				uint8_t out[LC_X448_PUBLICKEYBYTES],
+				const uint8_t scalar[LC_X448_SECRETKEYBYTES]));
+static int _lc_x448_keypair_selftest(int (*_x448_derive_public_key)(
+	uint8_t out[LC_X448_PUBLICKEYBYTES],
+	const uint8_t scalar[LC_X448_SECRETKEYBYTES]))
 {
 	/* Test vector obtained from RFC 7748 section 6.2. */
 	LC_FIPS_RODATA_SECTION
@@ -81,24 +88,61 @@ static void lc_x448_keypair_selftest(void)
 	LC_STATIC_DRNG_ON_STACK(static_drng, &static_data);
 	struct lc_x448_pk pk;
 	struct lc_x448_sk sk;
+	int ret;
 
-	LC_SELFTEST_RUN(LC_ALG_STATUS_X448_KEYGEN);
-
-	if (lc_x448_keypair_nocheck(&pk, &sk, &static_drng))
-		goto out;
+	CKINT(lc_x448_keypair_nocheck(&pk, &sk, &static_drng,
+				      _x448_derive_public_key));
 
 	if (lc_compare_selftest(LC_ALG_STATUS_X448_KEYGEN, sk.sk, sk_orig.sk,
 				sizeof(sk.sk),
 				"X448 key generation secret key\n"))
-		return;
+		goto out;
 
-out:
 	lc_compare_selftest(LC_ALG_STATUS_X448_KEYGEN, pk.pk, pk_orig.pk,
 			    sizeof(pk.pk), "X448 key generation public key\n");
+
+out:
+	return ret;
 }
 
-static int lc_x448_keypair_nocheck(struct lc_x448_pk *pk, struct lc_x448_sk *sk,
-				   struct lc_rng_ctx *rng_ctx)
+#ifdef LINUX_KERNEL
+static int
+x448_derive_public_key_fallback(uint8_t out[LC_X448_PUBLICKEYBYTES],
+				const uint8_t scalar[LC_X448_SECRETKEYBYTES])
+{
+	x448_derive_public_key_c(out, scalar);
+	return 0;
+}
+#endif
+
+static void lc_x448_keypair_selftest(void)
+{
+	int ret;
+
+	LC_SELFTEST_RUN(LC_ALG_STATUS_X448_KEYGEN);
+
+	CKINT(_lc_x448_keypair_selftest(x448_derive_public_key));
+#ifdef LINUX_KERNEL
+	/*
+	 * Also test the C fallback implementation: in the Linux kernel,
+	 * may_use_simd() can change the selected implementation at runtime.
+	 */
+	CKINT(_lc_x448_keypair_selftest(x448_derive_public_key_fallback));
+#endif
+
+out:
+	if (ret < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_X448_KEYGEN);
+	}
+}
+
+static int
+lc_x448_keypair_nocheck(struct lc_x448_pk *pk, struct lc_x448_sk *sk,
+			struct lc_rng_ctx *rng_ctx,
+			int (*_x448_derive_public_key)(
+				uint8_t out[LC_X448_PUBLICKEYBYTES],
+				const uint8_t scalar[LC_X448_SECRETKEYBYTES]))
 {
 	int ret;
 
@@ -113,7 +157,7 @@ static int lc_x448_keypair_nocheck(struct lc_x448_pk *pk, struct lc_x448_sk *sk,
 	/* Timecop: the random number is the sentitive data */
 	poison(sk->sk, LC_X448_SECRETKEYBYTES);
 
-	CKINT(x448_derive_public_key(pk->pk, sk->sk));
+	CKINT(_x448_derive_public_key(pk->pk, sk->sk));
 
 	/* Timecop: pk and sk are not relevant for side-channels any more. */
 	unpoison(sk->sk, LC_X448_SECRETKEYBYTES);
@@ -129,7 +173,7 @@ int lc_x448_keypair_internal(struct lc_x448_pk *pk, struct lc_x448_sk *sk,
 	lc_x448_keypair_selftest();
 	LC_SELFTEST_COMPLETED(LC_ALG_STATUS_X448_KEYGEN);
 
-	return lc_x448_keypair_nocheck(pk, sk, rng_ctx);
+	return lc_x448_keypair_nocheck(pk, sk, rng_ctx, x448_derive_public_key);
 }
 
 LC_INTERFACE_FUNCTION(int, lc_x448_keypair, struct lc_x448_pk *pk,
@@ -161,10 +205,16 @@ out:
 	return ret;
 }
 
-static int lc_x448_ss_nocheck(struct lc_x448_ss *ss,
-			      const struct lc_x448_pk *pk,
-			      const struct lc_x448_sk *sk);
-static void lc_x448_ss_selftest(void)
+static int lc_x448_ss_nocheck(
+	struct lc_x448_ss *ss, const struct lc_x448_pk *pk,
+	const struct lc_x448_sk *sk,
+	int (*_x448_scalarmult)(uint8_t out[LC_X448_PUBLICKEYBYTES],
+				const uint8_t base[LC_X448_PUBLICKEYBYTES],
+				const uint8_t scalar[LC_X448_SECRETKEYBYTES]));
+static int _lc_x448_ss_selftest(
+	int (*_x448_scalarmult)(uint8_t out[LC_X448_PUBLICKEYBYTES],
+				const uint8_t base[LC_X448_PUBLICKEYBYTES],
+				const uint8_t scalar[LC_X448_SECRETKEYBYTES]))
 {
 	LC_FIPS_RODATA_SECTION
 	static const struct lc_x448_pk pk = { .pk = { FIPS140_MOD(0x06),
@@ -244,18 +294,44 @@ static void lc_x448_ss_selftest(void)
 			0x76, 0x62, 0x82, 0xf7, 0x3d, 0xd9, 0x6b, 0x6f }
 	};
 	struct lc_x448_ss act;
+	int ret;
+
+	CKINT(lc_x448_ss_nocheck(&act, &pk, &sk, _x448_scalarmult));
+	lc_compare_selftest(LC_ALG_STATUS_X448_SS, act.ss, ss.ss, sizeof(ss.ss),
+			    "X448 scalar multiplication\n");
+
+out:
+	return ret;
+}
+
+static void lc_x448_ss_selftest(void)
+{
+	int ret;
 
 	LC_SELFTEST_RUN(LC_ALG_STATUS_X448_SS);
 
-	if (lc_x448_ss_nocheck(&act, &pk, &sk))
-		return;
-	lc_compare_selftest(LC_ALG_STATUS_X448_SS, act.ss, ss.ss, sizeof(ss.ss),
-			    "X448 scalar multiplication\n");
+	CKINT(_lc_x448_ss_selftest(x448_scalarmult));
+#ifdef LINUX_KERNEL
+	/*
+	 * Also test the C fallback implementation: in the Linux kernel,
+	 * may_use_simd() can change the selected implementation at runtime.
+	 */
+	CKINT(_lc_x448_ss_selftest(x448_scalarmult_c));
+#endif
+
+out:
+	if (ret < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      LC_ALG_STATUS_X448_SS);
+	}
 }
 
-static int lc_x448_ss_nocheck(struct lc_x448_ss *ss,
-			      const struct lc_x448_pk *pk,
-			      const struct lc_x448_sk *sk)
+static int lc_x448_ss_nocheck(
+	struct lc_x448_ss *ss, const struct lc_x448_pk *pk,
+	const struct lc_x448_sk *sk,
+	int (*_x448_scalarmult)(uint8_t out[LC_X448_PUBLICKEYBYTES],
+				const uint8_t base[LC_X448_PUBLICKEYBYTES],
+				const uint8_t scalar[LC_X448_SECRETKEYBYTES]))
 {
 	int ret;
 
@@ -266,7 +342,7 @@ static int lc_x448_ss_nocheck(struct lc_x448_ss *ss,
 	/* Timecop: mark the secret key as sensitive */
 	poison(sk->sk, LC_X448_SECRETKEYBYTES);
 
-	CKINT(x448_scalarmult(ss->ss, pk->pk, sk->sk));
+	CKINT(_x448_scalarmult(ss->ss, pk->pk, sk->sk));
 
 	/* Timecop: ss and sk are not relevant for side-channels any more. */
 	unpoison(sk->sk, LC_X448_SECRETKEYBYTES);
@@ -289,7 +365,7 @@ int lc_x448_ss_internal(struct lc_x448_ss *ss, const struct lc_x448_pk *pk,
 	lc_x448_ss_selftest();
 	LC_SELFTEST_COMPLETED(LC_ALG_STATUS_X448_SS);
 
-	return lc_x448_ss_nocheck(ss, pk, sk);
+	return lc_x448_ss_nocheck(ss, pk, sk, x448_scalarmult);
 }
 
 LC_INTERFACE_FUNCTION(int, lc_x448_ss, struct lc_x448_ss *ss,
