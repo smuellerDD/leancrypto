@@ -69,8 +69,8 @@
 
 static int gcm_set_key_iv_nocheck(void *state, const uint8_t *key,
 				  const size_t keylen, const uint8_t *iv,
-				  size_t iv_len);
-static void lc_aes_gcm_selftest(void)
+				  size_t iv_len, enum lc_cpu_features feat);
+static int _lc_aes_gcm_selftest(enum lc_cpu_features feat)
 {
 	LC_FIPS_RODATA_SECTION
 	static const uint8_t aad[] = { FIPS140_MOD(0xff),
@@ -112,17 +112,13 @@ static void lc_aes_gcm_selftest(void)
 					   0xc9, 0x08, 0x86, 0xda, 0x70 };
 	uint8_t act_ct[sizeof(exp_ct)] __align(sizeof(uint32_t));
 	uint8_t act_tag[sizeof(exp_tag)] __align(sizeof(uint32_t));
-	static const uint8_t f[] = { 0xde, 0xad, }, p[] = { 0xaf, 0xfe };
 	int ret;
-
-	LC_SELFTEST_RUN(lc_aes_gcm_aead->algorithm_type);
-
 	LC_AES_GCM_CTX_ON_STACK(aes_gcm);
 
-	gcm_set_key_iv_nocheck(aes_gcm->aead_state, key, sizeof(key), iv,
-			       sizeof(iv));
-	lc_aead_encrypt(aes_gcm, in, act_ct, sizeof(in), aad, sizeof(aad),
-			act_tag, sizeof(act_tag));
+	CKINT(gcm_set_key_iv_nocheck(aes_gcm->aead_state, key, sizeof(key), iv,
+				     sizeof(iv), feat));
+	CKINT(lc_aead_encrypt(aes_gcm, in, act_ct, sizeof(in), aad, sizeof(aad),
+			      act_tag, sizeof(act_tag)));
 	if (lc_compare_selftest(lc_aes_gcm_aead->algorithm_type, act_ct, exp_ct,
 				sizeof(exp_ct),
 				"AES GCM AEAD encrypt ciphertext"))
@@ -135,21 +131,39 @@ static void lc_aes_gcm_selftest(void)
 
 	lc_aead_zero(aes_gcm);
 
-	gcm_set_key_iv_nocheck(aes_gcm->aead_state, key, sizeof(key), iv,
-			       sizeof(iv));
-	ret = lc_aead_decrypt(aes_gcm, act_ct, act_ct, sizeof(act_ct), aad,
-			      sizeof(aad), act_tag, sizeof(act_tag));
-	if (ret) {
-		if (lc_compare_selftest(lc_aes_gcm_aead->algorithm_type, f, p,
-					sizeof(f),
-					"AES GCM AEAD decrypt authentication"))
-			goto out;
-	}
-
-out:
+	CKINT(gcm_set_key_iv_nocheck(aes_gcm->aead_state, key, sizeof(key), iv,
+				     sizeof(iv), feat));
+	CKINT(lc_aead_decrypt(aes_gcm, act_ct, act_ct, sizeof(act_ct), aad,
+			      sizeof(aad), act_tag, sizeof(act_tag)));
 	lc_compare_selftest(lc_aes_gcm_aead->algorithm_type, act_ct, in,
 			    sizeof(in), "AES GCM AEAD decrypt");
+
+out:
 	lc_aead_zero(aes_gcm);
+	return ret;
+}
+
+static void lc_aes_gcm_selftest(void)
+{
+	int ret;
+
+	LC_SELFTEST_RUN(lc_aes_gcm_aead->algorithm_type);
+
+	CKINT(_lc_aes_gcm_selftest(lc_cpu_feature_available()));
+#ifdef LINUX_KERNEL
+	/*
+	 * Also test the C fallback implementation of GHASH: in the Linux
+	 * kernel, may_use_simd() can change the implementation selected by
+	 * gcm_setkey() at runtime.
+	 */
+	CKINT(_lc_aes_gcm_selftest(LC_CPU_FEATURE_NONE));
+#endif
+
+out:
+	if (ret < 0) {
+		alg_status_set_result(lc_alg_status_result_failed,
+				      lc_aes_gcm_aead->algorithm_type);
+	}
 }
 
 /* Calculating the "GHASH"
@@ -301,15 +315,15 @@ static void gcm_mult(struct lc_aes_gcm_cryptor *ctx,
  * GCM setkey
  *
  * This is called to set the AES-GCM key. It initializes the AES key
- * and populates the gcm context's pre-calculated HTables.
+ * and populates the gcm context's pre-calculated HTables. The GHASH
+ * implementation is selected from the CPU features feat.
  *
  */
 static int gcm_setkey(struct lc_aes_gcm_cryptor *ctx, const uint8_t *key,
-		      const size_t keylen)
+		      const size_t keylen, enum lc_cpu_features feat)
 {
 	struct lc_gcm_ctx *gcm_ctx = &ctx->gcm_ctx;
 	uint64_t H[2];
-	enum lc_cpu_features feat = lc_cpu_feature_available();
 	int ret, i, j;
 	uint8_t h[AES_BLOCKSIZE];
 
@@ -496,12 +510,12 @@ static int gcm_setiv(struct lc_aes_gcm_cryptor *ctx, const uint8_t *iv,
 
 static int gcm_set_key_iv_nocheck(void *state, const uint8_t *key,
 				  const size_t keylen, const uint8_t *iv,
-				  size_t iv_len)
+				  size_t iv_len, enum lc_cpu_features feat)
 {
 	struct lc_aes_gcm_cryptor *ctx = state;
 	int ret = 0;
 
-	CKINT(gcm_setkey(ctx, key, keylen));
+	CKINT(gcm_setkey(ctx, key, keylen, feat));
 	CKINT(gcm_setiv(ctx, iv, iv_len));
 
 out:
@@ -532,7 +546,8 @@ static int gcm_set_key_iv(void *state, const uint8_t *key, const size_t keylen,
 
 	gcm_ctx->external_iv = (iv) ? 1 : 0;
 
-	CKINT(gcm_set_key_iv_nocheck(ctx, key, keylen, iv, iv_len));
+	CKINT(gcm_set_key_iv_nocheck(ctx, key, keylen, iv, iv_len,
+				     lc_cpu_feature_available()));
 
 out:
 	return ret;
@@ -1029,7 +1044,8 @@ LC_INTERFACE_FUNCTION(int, lc_aes_gcm_generate_iv, struct lc_aead_ctx *ctx,
 	}
 
 	gcm_ctx = ctx->aead_state;
-	CKINT(gcm_setkey(gcm_ctx, ctx->key, ctx->keylen));
+	CKINT(gcm_setkey(gcm_ctx, ctx->key, ctx->keylen,
+			 lc_cpu_feature_available()));
 	CKINT(gcm_setiv(gcm_ctx, iv, ivlen));
 
 out:
