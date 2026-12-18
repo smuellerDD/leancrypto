@@ -22,6 +22,14 @@ if get_option('x509_parser').enabled()
 		test('X.509 gmtime', gmtime_tester, suite: regression)
 	endif
 
+	pem_roundtrip_tester = executable('pem_roundtrip_tester',
+			[ 'pem_roundtrip_tester.c' ],
+			include_directories: [ include_internal_dirs ],
+			dependencies: leancrypto,
+			)
+	test('PEM encode / decode round trip', pem_roundtrip_tester,
+	     suite: regression)
+
 	if (dilithium_enabled)
 		test('X.509 ML-DSA87 Root CA', asn1_tester,
 		args: [ '-x', '-f', certdir + 'ml-dsa87_cacert.der', '--check-ca',
