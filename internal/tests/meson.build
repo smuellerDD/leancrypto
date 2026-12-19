@@ -28,6 +28,14 @@ if seeded_rng != 0
 	test('memcpy secure', memcpy_secure_test, timeout: 600,
 	     suite: regression,
 	     should_fail: fips140_negative_expect_fail)
+
+	fips_error_state = executable('fips_error_state',
+			   [ 'fips_error_state.c', internal_src ],
+			   include_directories: [ include_dirs,
+						  include_internal_dirs ],
+			   dependencies: leancrypto_static_lib,
+			  )
+	test('FIPS error state', fips_error_state, suite: regression)
 endif
 
 status_tester = executable('status_tester',

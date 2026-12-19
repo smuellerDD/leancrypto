@@ -486,11 +486,15 @@ static void alg_status_set_testresult(enum lc_alg_status_result test_ret,
 	 *
 	 * In case, however, the whole library is failing, then do not unset
 	 * the state, as all algorithms are in failure state and we want to stay
-	 * in failure mode.
+	 * in failure mode. This covers both the library flag being set now and
+	 * the library already being in its error state: a later failure of one
+	 * algorithm must not reset the library to passed.
 	 */
 #ifndef LC_FIPS140_DEBUG
 	if (test_ret == lc_alg_status_result_failed && fips140_mode_enabled() &&
-	    flag != LC_ALG_STATUS_LIB)
+	    flag != LC_ALG_STATUS_LIB &&
+	    alg_status_get_result(LC_ALG_STATUS_LIB) !=
+		    lc_alg_status_result_failed)
 		alg_status_unset_test_state(0);
 #endif
 
