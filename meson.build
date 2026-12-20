@@ -30,6 +30,9 @@ project('leancrypto', 'c',
 
 cc = meson.get_compiler('c')
 
+# MinGW is Windows with the GNU argument syntax (GCC or clang)
+mingw = host_machine.system() == 'windows' and cc.get_argument_syntax() == 'gcc'
+
 # Hardening Compiler flags
 add_global_arguments([ '-fwrapv',
 		       '-Wconversion',
@@ -1157,6 +1160,12 @@ leancrypto_support_libs = [ ]
 leancrypto_link = [ ]
 leancrypto_ssp_link = [ ]
 
+# MinGW's clock_gettime is provided by winpthreads
+if mingw
+	leancrypto_link += cc.find_library('winpthread', required: true)
+	add_project_link_arguments('-lwinpthread', language: 'c')
+endif
+
 # Link with libssp if present
 # This is needed on Solaris where the libssp provides the __stack_chk_fail
 # and __stack_chk_guard implementations
@@ -1175,9 +1184,9 @@ autogen_header = meson.project_build_root() + '/leancrypto.h'
 leancrypto_header_subdir = 'leancrypto'
 
 # meson under Windows does not resolve the script directory properly - thus
-# under Windows the convenience include file of leancrypto.h is not yet
-# available
-if (host_machine.system() != 'windows')
+# under Windows the convenience include file of leancrypto.h is only
+# available for MinGW which provides the required shell.
+if (host_machine.system() != 'windows' or mingw)
 	run_command(header_script,
 		    autogen_header,
 		    leancrypto_header_subdir,
@@ -1411,7 +1420,7 @@ leancrypto = declare_dependency(link_with: leancrypto_lib,
 				include_directories: include_dirs)
 
 install_headers(include_files, subdir: leancrypto_header_subdir)
-if (host_machine.system() != 'windows')
+if (host_machine.system() != 'windows' or mingw)
 	# TODO: reenable
 	install_headers(autogen_header)
 endif
