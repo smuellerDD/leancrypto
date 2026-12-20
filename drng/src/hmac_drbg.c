@@ -304,6 +304,7 @@ static int lc_drbg_hmac_generate(void *_state, const uint8_t *addtl_input,
 	struct lc_drbg_hmac_state *drbg_hmac = _state;
 	struct lc_drbg_string addtl_data;
 	struct lc_drbg_string *addtl = NULL;
+	int ret;
 
 	if (!drbg_hmac)
 		return -EINVAL;
@@ -323,7 +324,17 @@ static int lc_drbg_hmac_generate(void *_state, const uint8_t *addtl_input,
 		addtl = &addtl_data;
 	}
 
-	return drbg_hmac_generate_internal(drbg_hmac, out, outlen, addtl);
+	ret = drbg_hmac_generate_internal(drbg_hmac, out, outlen, addtl);
+
+	/*
+	 * A failure may occur after parts of the output were generated: erase
+	 * the complete output. Argument errors return before any output is
+	 * written.
+	 */
+	if (ret && out)
+		lc_memset_secure(out, 0, outlen);
+
+	return ret;
 }
 
 static int lc_drbg_hmac_seed_nocheck(void *_state, const uint8_t *seedbuf,

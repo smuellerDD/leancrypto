@@ -460,6 +460,7 @@ static int lc_drbg_hash_generate(void *_state, const uint8_t *addtl_input,
 	struct lc_drbg_hash_state *drbg_hash = _state;
 	struct lc_drbg_string addtl_data;
 	struct lc_drbg_string *addtl = NULL;
+	int ret;
 
 	if (!drbg_hash)
 		return -EINVAL;
@@ -478,7 +479,17 @@ static int lc_drbg_hash_generate(void *_state, const uint8_t *addtl_input,
 		lc_drbg_string_fill(&addtl_data, addtl_input, addtl_input_len);
 		addtl = &addtl_data;
 	}
-	return drbg_hash_generate_internal(drbg_hash, out, outlen, addtl);
+	ret = drbg_hash_generate_internal(drbg_hash, out, outlen, addtl);
+
+	/*
+	 * A failure may occur after parts of the output were generated: erase
+	 * the complete output. Argument errors return before any output is
+	 * written.
+	 */
+	if (ret && out)
+		lc_memset_secure(out, 0, outlen);
+
+	return ret;
 }
 
 static int lc_drbg_hash_seed_nocheck(void *_state, const uint8_t *seedbuf,

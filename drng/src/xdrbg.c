@@ -175,6 +175,8 @@ int lc_xdrbg_drng_generate(void *_state, const uint8_t *alpha, size_t alphalen,
 			   uint8_t *out, size_t outlen)
 {
 	struct lc_xdrbg_drng_state *state = _state;
+	uint8_t *orig_out = out;
+	size_t orig_outlen = outlen;
 	int ret = 0;
 
 	if (!state)
@@ -183,6 +185,10 @@ int lc_xdrbg_drng_generate(void *_state, const uint8_t *alpha, size_t alphalen,
 	/* Refuse to generate data from unseeded state */
 	if (!lc_xdrbg_initially_seeded(state))
 		return -EOPNOTSUPP;
+
+	/* Reject an alpha that cannot be encoded before any output is made */
+	if (alphalen > LC_XDRBG_DRNG_ENCODE_LENGTH)
+		return -EINVAL;
 
 	LC_HASH_CTX_ON_STACK(xof_ctx, state->xof);
 
@@ -211,6 +217,13 @@ int lc_xdrbg_drng_generate(void *_state, const uint8_t *alpha, size_t alphalen,
 out:
 	/* Clear the XOF state which is not needed any more. */
 	lc_hash_zero(xof_ctx);
+
+	/*
+	 * A failure may occur after parts of the output were generated: erase
+	 * the complete output.
+	 */
+	if (ret && orig_out)
+		lc_memset_secure(orig_out, 0, orig_outlen);
 
 	return ret;
 }

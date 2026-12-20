@@ -465,6 +465,8 @@ static int lc_cshake256_drng_generate(void *_state, const uint8_t *addtl_input,
 {
 	struct lc_cshake256_drng_state *state = _state;
 	LC_HASH_CTX_ON_STACK(cshake_ctx, LC_CSHAKE256_DRNG_HASH_TYPE);
+	uint8_t *orig_out = out;
+	size_t orig_outlen = outlen;
 	int ret = 0;
 
 	BUILD_BUG_ON(LC_CSHAKE256_DRNG_MAX_CHUNK % LC_SHA3_256_SIZE_BLOCK);
@@ -502,6 +504,13 @@ static int lc_cshake256_drng_generate(void *_state, const uint8_t *addtl_input,
 out:
 	/* Clear the cSHAKE state which is not needed any more. */
 	lc_hash_zero(cshake_ctx);
+
+	/*
+	 * A failure may occur after parts of the output were generated: erase
+	 * the complete output.
+	 */
+	if (ret && orig_out)
+		lc_memset_secure(orig_out, 0, orig_outlen);
 
 	return ret;
 }
