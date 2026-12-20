@@ -190,6 +190,45 @@ out:
 }
 #endif
 
+static int ed448_keypair_null_tester(void)
+{
+	struct lc_ed448_pk pk;
+	struct lc_ed448_sk sk;
+	int ret = 0;
+
+	if (lc_ed448_keypair(NULL, &sk, NULL) != -EINVAL) {
+		printf("ED448 keypair accepted a NULL public key\n");
+		ret = 1;
+	}
+	if (lc_ed448_keypair(&pk, NULL, NULL) != -EINVAL) {
+		printf("ED448 keypair accepted a NULL secret key\n");
+		ret = 1;
+	}
+
+	return ret;
+}
+
+#ifndef LC_FIPS140_DEBUG
+/*
+ * The public key derivation uses SHAKE256: when SHAKE256 is unavailable,
+ * deriving the public key from the secret key must fail.
+ */
+static int ed448_pk_from_sk_shake_failed_tester(void)
+{
+	struct lc_ed448_pk pk;
+	struct lc_ed448_sk sk = { .sk = { 0x01 } };
+
+	alg_status_set_result(lc_alg_status_result_failed, LC_ALG_STATUS_SHAKE);
+
+	if (!lc_ed448_pk_from_sk(&pk, &sk)) {
+		printf("ED448 public key derived without SHAKE256\n");
+		return 1;
+	}
+
+	return 0;
+}
+#endif
+
 LC_TEST_FUNC(int, main, int argc, char *argv[])
 {
 	int ret = 0;
@@ -212,6 +251,7 @@ LC_TEST_FUNC(int, main, int argc, char *argv[])
 	ret += ed448_sigver_pos_tester();
 	ret += ed448_sigver_neg_tester();
 	ret += ed448_siggen_tester();
+	ret += ed448_keypair_null_tester();
 
 	ret = test_validate_status(
 		ret, lc_ed448_alg_status(lc_alg_operation_ed448_keygen), 1);
@@ -224,6 +264,11 @@ LC_TEST_FUNC(int, main, int argc, char *argv[])
 #ifndef LC_FIPS140_DEBUG
 	/* Must be last: it marks the ED448 verification self-test failed */
 	ret += ed448_sigver_selftest_failed_tester();
+#endif
+
+#ifndef LC_FIPS140_DEBUG
+	/* Must be last: it marks SHAKE failed */
+	ret += ed448_pk_from_sk_shake_failed_tester();
 #endif
 
 	return ret;
