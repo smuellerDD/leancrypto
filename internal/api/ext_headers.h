@@ -439,6 +439,7 @@ static const int errno_private = 0;
 
 #include <memoryapi.h>
 #include <unistd.h>
+#include <windows.h>
 
 typedef int64_t time64_t;
 
