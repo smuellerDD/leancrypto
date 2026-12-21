@@ -902,6 +902,8 @@ static int comp_sig_25519_test_one(const struct comp_sig_test *test)
 			    sizeof(struct lc_dilithium_ed25519_sig) + 1000];
 
 		struct lc_dilithium_ed25519_pk lc_pk;
+		struct lc_dilithium_ed25519_pk lc_pk_x509;
+		struct lc_x509_key_data lc_pk_keys;
 		struct lc_dilithium_ed25519_sk lc_sk;
 		struct lc_dilithium_ed25519_sig lc_sig;
 		struct lc_x509_certificate lc_cert;
@@ -911,7 +913,7 @@ static int comp_sig_25519_test_one(const struct comp_sig_test *test)
 		struct lc_dilithium_pk lc_mldsa_pk;
 		struct lc_dilithium_sk lc_mldsa_sk;
 	};
-	size_t olen, ilen, siglen;
+	size_t olen, ilen, siglen, pklen;
 	int ret = 0;
 	uint8_t blank_chars;
 	LC_DILITHIUM_ED25519_CTX_ON_STACK(sign_ctx);
@@ -937,6 +939,7 @@ static int comp_sig_25519_test_one(const struct comp_sig_test *test)
 		&ws->lc_pk, ws->pk, olen - LC_ED25519_PUBLICKEYBYTES,
 		ws->pk + olen - LC_ED25519_PUBLICKEYBYTES,
 		LC_ED25519_PUBLICKEYBYTES));
+	pklen = olen;
 
 	/* Parse sig: Same approach as PK */
 	ilen = strlen(test->s);
@@ -999,6 +1002,20 @@ static int comp_sig_25519_test_one(const struct comp_sig_test *test)
 	/* Perform one-shot test */
 	CKINT(lc_dilithium_ed25519_verify(&ws->lc_sig, m, sizeof(m) - 1,
 					  &ws->lc_pk));
+
+	/**********************************************************************/
+
+	/**********************************************************************
+	 * Test 1b: decode the PK with the X.509 public key decoder for the
+	 * key type of the certificate and verify the signature with it.
+	 **********************************************************************/
+	ws->lc_pk_keys.pk.dilithium_ed25519_pk = &ws->lc_pk_x509;
+	CKINT_LOG(lc_x509_pk_decode(&ws->lc_pk_keys, ws->lc_cert.pub.pkey_algo,
+				    ws->pk, pklen),
+		  "Decoding of public key failed\n");
+	CKINT_LOG(lc_dilithium_ed25519_verify(&ws->lc_sig, m, sizeof(m) - 1,
+					  &ws->lc_pk_x509),
+		  "Verification with decoded public key failed\n");
 
 	/**********************************************************************/
 
@@ -1153,6 +1170,8 @@ static int comp_sig_448_test_one(const struct comp_sig_test *test)
 			    sizeof(struct lc_dilithium_ed448_sig) + 1000];
 
 		struct lc_dilithium_ed448_pk lc_pk;
+		struct lc_dilithium_ed448_pk lc_pk_x509;
+		struct lc_x509_key_data lc_pk_keys;
 		struct lc_dilithium_ed448_sk lc_sk;
 		struct lc_dilithium_ed448_sig lc_sig;
 		struct lc_x509_certificate lc_cert;
@@ -1162,7 +1181,7 @@ static int comp_sig_448_test_one(const struct comp_sig_test *test)
 		struct lc_dilithium_pk lc_mldsa_pk;
 		struct lc_dilithium_sk lc_mldsa_sk;
 	};
-	size_t olen, ilen, siglen;
+	size_t olen, ilen, siglen, pklen;
 	int ret = 0;
 	uint8_t blank_chars;
 	LC_DILITHIUM_ED448_CTX_ON_STACK(sign_ctx);
@@ -1188,6 +1207,7 @@ static int comp_sig_448_test_one(const struct comp_sig_test *test)
 		&ws->lc_pk, ws->pk, olen - LC_ED448_PUBLICKEYBYTES,
 		ws->pk + olen - LC_ED448_PUBLICKEYBYTES,
 		LC_ED448_PUBLICKEYBYTES));
+	pklen = olen;
 
 	/* Parse sig: Same approach as PK */
 	ilen = strlen(test->s);
@@ -1250,6 +1270,20 @@ static int comp_sig_448_test_one(const struct comp_sig_test *test)
 	/* Perform one-shot test */
 	CKINT(lc_dilithium_ed448_verify(&ws->lc_sig, m, sizeof(m) - 1,
 					&ws->lc_pk));
+
+	/**********************************************************************/
+
+	/**********************************************************************
+	 * Test 1b: decode the PK with the X.509 public key decoder for the
+	 * key type of the certificate and verify the signature with it.
+	 **********************************************************************/
+	ws->lc_pk_keys.pk.dilithium_ed448_pk = &ws->lc_pk_x509;
+	CKINT_LOG(lc_x509_pk_decode(&ws->lc_pk_keys, ws->lc_cert.pub.pkey_algo,
+				    ws->pk, pklen),
+		  "Decoding of public key failed\n");
+	CKINT_LOG(lc_dilithium_ed448_verify(&ws->lc_sig, m, sizeof(m) - 1,
+					  &ws->lc_pk_x509),
+		  "Verification with decoded public key failed\n");
 
 	/**********************************************************************/
 
