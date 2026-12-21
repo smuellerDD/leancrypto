@@ -70,6 +70,26 @@ if get_option('x509_parser').enabled()
 			suite: regression)
 	endif
 
+	# Self-signed certificates whose OIDs name a different ML-DSA parameter
+	# set than the key they carry
+	if (get_option('dilithium_87').enabled() and
+	    get_option('dilithium_65').enabled())
+		test('X.509 refused - ML-DSA87 key with ML-DSA65 OID', asn1_tester,
+		args: [ '-x', '-f', certdir + 'ml-dsa87_cacert_oid65.der',
+			'--check-selfsigned' ],
+			suite: regression, should_fail: true)
+	endif
+
+	if (get_option('dilithium_ed25519').enabled() and
+	    get_option('dilithium_65').enabled() and
+	    get_option('dilithium_44').enabled())
+		test('X.509 refused - ML-DSA65-ED25519 key with ML-DSA44-ED25519 OID',
+		asn1_tester,
+		args: [ '-x', '-f', certdir + 'ml-dsa65-ed25519_cacert_oid44.der',
+			'--check-selfsigned' ],
+			suite: regression, should_fail: true)
+	endif
+
 	if get_option('dilithium_ed25519').enabled()
 		test('X.509 ML-DSA44-ED25519 Int 2 CA', asn1_tester,
 		args: [ '-x', '-f', certdir + 'ml-dsa44-ed25519_int2.der', '--check-ca',
@@ -463,6 +483,13 @@ if get_option('x509_generator').enabled()
 				'--x509-cert', certdir + 'ml-dsa87_leaf.der' ],
 				suite: regression,
 				should_fail: fips140_negative_expect_fail)
+
+		# Expanded-only PKCS#8 key whose tr does not match its key material
+		test('X.509 refused - ML-DSA87 key inconsistent tr',
+			x509_decode_encode_tester,
+			args: [ '--sk-file', certdir + 'ml-dsa87_cacert_badtr.privkey',
+				'--x509-cert', certdir + 'ml-dsa87_cacert.der' ],
+			suite: regression, should_fail: true)
 	endif
 
 	if (get_option('sphincs_shake_128f').enabled())
