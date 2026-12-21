@@ -51,6 +51,34 @@ out:
 	return ret;
 }
 
+/*
+ * The ML-DSA parameter set of a key is inferred from its length when loading
+ * it. Ensure that it matches the parameter set the algorithm OID specifies.
+ */
+int asym_dilithium_type_check(enum lc_sig_types sig_type,
+			      enum lc_dilithium_type type)
+{
+	enum lc_dilithium_type expected = LC_DILITHIUM_UNKNOWN;
+
+	if (sig_type == LC_SIG_DILITHIUM_44 ||
+	    sig_type == LC_SIG_DILITHIUM_44_ED25519 ||
+	    sig_type == LC_SIG_DILITHIUM_44_ED448)
+		expected = LC_DILITHIUM_44;
+	else if (sig_type == LC_SIG_DILITHIUM_65 ||
+		 sig_type == LC_SIG_DILITHIUM_65_ED25519 ||
+		 sig_type == LC_SIG_DILITHIUM_65_ED448)
+		expected = LC_DILITHIUM_65;
+	else if (sig_type == LC_SIG_DILITHIUM_87 ||
+		 sig_type == LC_SIG_DILITHIUM_87_ED25519 ||
+		 sig_type == LC_SIG_DILITHIUM_87_ED448)
+		expected = LC_DILITHIUM_87;
+
+	if (expected == LC_DILITHIUM_UNKNOWN || expected != type)
+		return -EBADMSG;
+
+	return 0;
+}
+
 int public_key_verify_signature_dilithium(
 	const struct lc_public_key *pkey,
 	const struct lc_public_key_signature *sig)
@@ -67,6 +95,8 @@ int public_key_verify_signature_dilithium(
 	CKRET(pkey->key_is_private, -EKEYREJECTED);
 
 	CKINT(lc_dilithium_pk_load(&ws->dilithium_pk, pkey->key, pkey->keylen));
+	CKINT(asym_dilithium_type_check(pkey->pkey_algo,
+					lc_dilithium_pk_type(&ws->dilithium_pk)));
 	CKINT(lc_dilithium_sig_load(&ws->dilithium_sig, sig->s, sig->s_size));
 
 	/*
@@ -335,6 +365,43 @@ out:
 #endif
 }
 
+/*
+ * An expanded ML-DSA secret key (FIPS 204 skEncode) holds
+ * rho || K || tr || s1 || s2 || t0 where tr = H(pk, 64). Recompute the public
+ * key from rho, s1 and s2 and check that tr matches it.
+ */
+static int lc_x509_mldsa_sk_consistency(struct lc_dilithium_sk *sk)
+{
+#define LC_X509_MLDSA_TR_OFFSET (2 * 32)
+#define LC_X509_MLDSA_TR_SIZE 64
+	struct workspace {
+		struct lc_dilithium_pk pk;
+		uint8_t tr[LC_X509_MLDSA_TR_SIZE];
+	};
+	uint8_t *sk_ptr, *pk_ptr;
+	size_t sk_len, pk_len;
+	int ret;
+	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
+
+	CKINT(lc_dilithium_pk_from_sk(&ws->pk, sk));
+	CKINT(lc_dilithium_pk_ptr(&pk_ptr, &pk_len, &ws->pk));
+	CKINT(lc_xof(lc_shake256, pk_ptr, pk_len, ws->tr, sizeof(ws->tr)));
+	CKINT(lc_dilithium_sk_ptr(&sk_ptr, &sk_len, sk));
+	CKRET(sk_len < LC_X509_MLDSA_TR_OFFSET + LC_X509_MLDSA_TR_SIZE,
+	      -EBADMSG);
+
+	if (lc_memcmp_secure(ws->tr, sizeof(ws->tr),
+			     sk_ptr + LC_X509_MLDSA_TR_OFFSET,
+			     LC_X509_MLDSA_TR_SIZE))
+		ret = -EBADMSG;
+
+out:
+	LC_RELEASE_MEM(ws);
+	return ret;
+#undef LC_X509_MLDSA_TR_OFFSET
+#undef LC_X509_MLDSA_TR_SIZE
+}
+
 int lc_x509_mldsa_private_key_expanded(void *context, size_t hdrlen,
 				       unsigned char tag, const uint8_t *value,
 				       size_t vlen)
@@ -366,6 +433,12 @@ int lc_x509_mldsa_private_key_expanded(void *context, size_t hdrlen,
 	}
 
 	CKINT(lc_dilithium_sk_load(dilithium_sk, value, vlen));
+
+	/*
+	 * Without a seed, check the key for internal consistency. The
+	 * parameter set is checked by the caller.
+	 */
+	CKINT(lc_x509_mldsa_sk_consistency(dilithium_sk));
 
 	printf_debug("Loaded ML-DSA secret key of size %zu\n", vlen);
 

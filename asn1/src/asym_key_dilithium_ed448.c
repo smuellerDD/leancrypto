@@ -17,6 +17,7 @@
  * DAMAGE.
  */
 
+#include "asym_key_dilithium.h"
 #include "asym_key_dilithium_ed448.h"
 #include "ed448_ctx.h"
 #include "ext_headers_internal.h"
@@ -297,6 +298,8 @@ int public_key_verify_signature_dilithium_ed448(
 
 	CKINT(public_key_decode_dilithium_ed448(&ws->dilithium_pk, pkey->key,
 						pkey->keylen));
+	CKINT(asym_dilithium_type_check(
+		pkey->pkey_algo, lc_dilithium_ed448_pk_type(&ws->dilithium_pk)));
 
 	/*
 	 * See draft version 5:
