@@ -109,5 +109,5 @@ if hqc_tests_generic
 				dependencies: leancrypto
 				)
 	test('HQC official API KEM', hqc_kem_official_tester,
-	     suite: regression)
+	     suite: regression, should_fail: fips140_negative_expect_fail)
 endif
