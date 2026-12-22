@@ -34,6 +34,8 @@
 #define LC_KYBER_IMPL_NAME "kyber1024-x25519-leancrypto"
 #endif
 
+#include "../ml-kem/tests/leancrypto_kernel_kyber_sk_import.h"
+
 struct lc_tcrypt_res {
 	struct completion completion;
 	int err;
@@ -243,7 +245,13 @@ out:
 
 static int __init leancrypto_kernel_kyber_x25519_test_init(void)
 {
-	return lc_kyber_x25519_ss(LC_KYBER_IMPL_NAME);
+	int ret = lc_kyber_x25519_ss(LC_KYBER_IMPL_NAME);
+
+	if (ret)
+		return ret;
+
+	return lc_kyber_sk_import(LC_KYBER_IMPL_NAME,
+				  sizeof(struct lc_kyber_x25519_sk), false);
 }
 
 static void __exit leancrypto_kernel_kyber_x25519_test_exit(void)
