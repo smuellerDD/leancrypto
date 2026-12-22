@@ -688,10 +688,12 @@ SYM_FUNC_ENTER(aes_riscv64_set_encrypt_key)
     sd      x18,16(sp)
     sd      x19,8(sp)
     sd      x20,0(sp)
-    bnez    x10,1f    # if (!userKey || !key) return -1;
-    bnez    x12,1f
+    beqz    x10,9f    # if (!userKey || !key) return -1;
+    beqz    x12,9f
+    j       1f
+9:
     li      a0,-1
-    RET
+    j       5f
 1:
     la      x9,AES_rcon
     la      x20,AES_Te0
