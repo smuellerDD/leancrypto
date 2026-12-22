@@ -123,6 +123,13 @@ static int test_encrypt_kw_one(struct lc_sym_ctx *ctx, const uint8_t *key,
 	memset(out + 8, 0, ptlen);
 	rc += lc_compare(out2, out + 8, ptlen,
 			 "AES-KW decrypt error zeroizes plaintext");
+
+	/* The unauthenticated ICV is not released through the IV either */
+	memset(ivout, 0xff, sizeof(ivout));
+	CKINT(lc_sym_getiv(ctx, ivout, sizeof(ivout)));
+	memset(extiv, 0, sizeof(extiv));
+	rc += lc_compare(ivout, extiv, sizeof(ivout),
+			 "AES-KW decrypt error zeroizes ICV");
 	ret = 0;
 
 out:

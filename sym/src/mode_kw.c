@@ -441,9 +441,12 @@ LC_INTERFACE_FUNCTION(int, lc_aes_kw_decrypt, struct lc_sym_ctx *ctx,
 			 * output itself. This is because AES-KW has no stream
 			 * mode that would make the behavior inconsistent, and
 			 * the unauthenticated output is key material that
-			 * must not be released (SP800-38F).
+			 * must not be released (SP800-38F). The recovered ICV
+			 * is unauthenticated as well and would otherwise be
+			 * returned by lc_sym_getiv.
 			 */
 			lc_memset_secure(out, 0, len - AES_KW_SEMIBSIZE);
+			lc_memset_secure(&state->tag, 0, sizeof(state->tag));
 			return -EBADMSG;
 		}
 	}
