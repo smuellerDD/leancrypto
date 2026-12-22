@@ -595,6 +595,14 @@ lc_kyber_alg_status(const enum lc_kyber_type kyber_type,
  *		     initiator's shared secret generation
  * @param [in] pk_r responder's public key
  *
+ * @note Only the member of tk and sk_e that matches the parameter set of pk_r
+ *	 is written. If the caller reuses these structures, the bytes beyond
+ *	 that member still hold the data of the previous key exchange. On
+ *	 error, the outputs are left as they are and may hold partial results.
+ *	 The caller owns these buffers: zeroize tk and sk_e over the entire
+ *	 structure, e.g. lc_zeroize(sk_e, sizeof(*sk_e)), once the initiator's
+ *	 shared secret is generated and when this function fails.
+ *
  * @return 0 (success) or < 0 on error
  */
 int lc_kex_uake_initiator_init(struct lc_kyber_pk *pk_e_i,
@@ -713,6 +721,14 @@ int lc_kex_uake_initiator_ss(uint8_t *shared_secret, size_t shared_secret_len,
  * @param [out] sk_e initiator's ephemeral secret key to be used for the
  *		     initiator's shared secret generation
  * @param [in] pk_r responder's public key
+ *
+ * @note Only the member of tk and sk_e that matches the parameter set of pk_r
+ *	 is written. If the caller reuses these structures, the bytes beyond
+ *	 that member still hold the data of the previous key exchange. On
+ *	 error, the outputs are left as they are and may hold partial results.
+ *	 The caller owns these buffers: zeroize tk and sk_e over the entire
+ *	 structure, e.g. lc_zeroize(sk_e, sizeof(*sk_e)), once the initiator's
+ *	 shared secret is generated and when this function fails.
  *
  * @return 0 (success) or < 0 on error
  */
@@ -1421,6 +1437,14 @@ int lc_kyber_x25519_dec(struct lc_kyber_x25519_ss *ss,
  *		     initiator's shared secret generation
  * @param [in] pk_r responder's public key
  *
+ * @note Only the member of tk and sk_e that matches the parameter set of pk_r
+ *	 is written. If the caller reuses these structures, the bytes beyond
+ *	 that member still hold the data of the previous key exchange. On
+ *	 error, the outputs are left as they are and may hold partial results.
+ *	 The caller owns these buffers: zeroize tk and sk_e over the entire
+ *	 structure, e.g. lc_zeroize(sk_e, sizeof(*sk_e)), once the initiator's
+ *	 shared secret is generated and when this function fails.
+ *
  * @return 0 (success) or < 0 on error
  */
 int lc_kex_x25519_uake_initiator_init(struct lc_kyber_x25519_pk *pk_e_i,
@@ -1495,6 +1519,14 @@ int lc_kex_x25519_uake_initiator_ss(uint8_t *shared_secret,
  * @param [out] sk_e initiator's ephemeral secret key to be used for the
  *		     initiator's shared secret generation
  * @param [in] pk_r responder's public key
+ *
+ * @note Only the member of tk and sk_e that matches the parameter set of pk_r
+ *	 is written. If the caller reuses these structures, the bytes beyond
+ *	 that member still hold the data of the previous key exchange. On
+ *	 error, the outputs are left as they are and may hold partial results.
+ *	 The caller owns these buffers: zeroize tk and sk_e over the entire
+ *	 structure, e.g. lc_zeroize(sk_e, sizeof(*sk_e)), once the initiator's
+ *	 shared secret is generated and when this function fails.
  *
  * @return 0 (success) or < 0 on error
  */
@@ -2206,6 +2238,14 @@ int lc_kyber_x448_dec(struct lc_kyber_x448_ss *ss,
  *		     initiator's shared secret generation
  * @param [in] pk_r responder's public key
  *
+ * @note Only the member of tk and sk_e that matches the parameter set of pk_r
+ *	 is written. If the caller reuses these structures, the bytes beyond
+ *	 that member still hold the data of the previous key exchange. On
+ *	 error, the outputs are left as they are and may hold partial results.
+ *	 The caller owns these buffers: zeroize tk and sk_e over the entire
+ *	 structure, e.g. lc_zeroize(sk_e, sizeof(*sk_e)), once the initiator's
+ *	 shared secret is generated and when this function fails.
+ *
  * @return 0 (success) or < 0 on error
  */
 int lc_kex_x448_uake_initiator_init(struct lc_kyber_x448_pk *pk_e_i,
@@ -2280,6 +2320,14 @@ int lc_kex_x448_uake_initiator_ss(uint8_t *shared_secret,
  * @param [out] sk_e initiator's ephemeral secret key to be used for the
  *		     initiator's shared secret generation
  * @param [in] pk_r responder's public key
+ *
+ * @note Only the member of tk and sk_e that matches the parameter set of pk_r
+ *	 is written. If the caller reuses these structures, the bytes beyond
+ *	 that member still hold the data of the previous key exchange. On
+ *	 error, the outputs are left as they are and may hold partial results.
+ *	 The caller owns these buffers: zeroize tk and sk_e over the entire
+ *	 structure, e.g. lc_zeroize(sk_e, sizeof(*sk_e)), once the initiator's
+ *	 shared secret is generated and when this function fails.
  *
  * @return 0 (success) or < 0 on error
  */
