@@ -213,6 +213,75 @@ static int kh_key_iv(void)
 	return 0;
 }
 
+/*
+ * A key without an IV leaves no usable state. Encryption, an
+ * AAD-only tag and a NULL IV with a length are refused. Clearing the output
+ * of a failed operation is the job of lc_aead_encrypt in FIPS mode.
+ * A tag longer than the calculated tag buffer is refused, not cut.
+ */
+static int kh_no_iv_long_tag(void)
+{
+	static const uint8_t key[32] = { 0x01 };
+	static const uint8_t iv[16] = { 0x02 };
+	static const uint8_t aad[16] = { 0x03 };
+	static const uint8_t pt[32] = { 0x04 };
+	uint8_t ct[sizeof(pt)], out[sizeof(pt)], tag[16], longtag[136];
+	int ret = 0, rc;
+	LC_KH_CTX_ON_STACK(kh, lc_aes_cbc, lc_cshake128);
+
+	if (lc_aead_setkey(kh, key, sizeof(key), NULL, 0))
+		return 1;
+	rc = lc_aead_encrypt(kh, pt, ct, sizeof(pt), aad, sizeof(aad), tag,
+			     sizeof(tag));
+	if (rc >= 0) {
+		printf("SymKMAC encryption with key but no IV not refused: %d\n",
+		       rc);
+		ret++;
+	}
+
+	if (lc_aead_setkey(kh, key, sizeof(key), NULL, 0))
+		return 1;
+	rc = lc_aead_encrypt(kh, NULL, NULL, 0, aad, sizeof(aad), tag,
+			     sizeof(tag));
+	if (rc >= 0) {
+		printf("SymKMAC AAD-only tag with key but no IV not refused: %d\n",
+		       rc);
+		ret++;
+	}
+
+	if (lc_aead_setkey(kh, key, sizeof(key), NULL, 16) != -EINVAL) {
+		printf("SymKMAC NULL IV with a length not refused\n");
+		ret++;
+	}
+
+	/* AAD on a context keyed without an IV is refused */
+	if (lc_aead_setkey(kh, key, sizeof(key), NULL, 0))
+		return 1;
+	rc = lc_aead_enc_init(kh, aad, sizeof(aad));
+	if (rc >= 0) {
+		printf("SymKMAC AAD with key but no IV not refused: %d\n", rc);
+		ret++;
+	}
+
+	memset(longtag, 0x5a, sizeof(longtag));
+	if (lc_aead_setkey(kh, key, sizeof(key), iv, sizeof(iv)))
+		return 1;
+	if (lc_aead_encrypt(kh, pt, ct, sizeof(pt), NULL, 0, longtag, 128))
+		return 1;
+	if (lc_aead_setkey(kh, key, sizeof(key), iv, sizeof(iv)))
+		return 1;
+	rc = lc_aead_decrypt(kh, ct, out, sizeof(ct), NULL, 0, longtag,
+			     sizeof(longtag));
+	if (rc != -EINVAL) {
+		printf("SymKMAC verify with %zu byte tag not refused: %d\n",
+		       sizeof(longtag), rc);
+		ret++;
+	}
+
+	lc_aead_zero(kh);
+	return ret;
+}
+
 static int kh_tester(void)
 {
 	int ret = 0;
@@ -275,6 +344,7 @@ static int kh_tester(void)
 	ret += kh_nonaligned();
 
 	ret += kh_key_iv();
+	ret += kh_no_iv_long_tag();
 
 	return ret;
 }

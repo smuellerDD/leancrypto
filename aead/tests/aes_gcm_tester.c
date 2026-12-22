@@ -235,6 +235,71 @@ static int lc_aes_gcm_test(int argc)
 	return ret;
 }
 
+static int gcm_not_zero(const uint8_t *buf, size_t len)
+{
+	size_t i;
+
+	for (i = 0; i < len; i++) {
+		if (buf[i])
+			return 1;
+	}
+	return 0;
+}
+
+/*
+ * Decryption without an IV, and a NULL IV with a length, are
+ * refused instead of using a zero IV.
+ */
+static int gcm_no_iv(void)
+{
+	static const uint8_t key[16] = { 0x01 };
+	static const uint8_t aad[16] = { 0x02 };
+	static const uint8_t ct[32] = { 0x03 };
+	static const uint8_t tag[16] = { 0x04 };
+	uint8_t pt[sizeof(ct)];
+	int ret = 0, rc;
+	LC_AES_GCM_CTX_ON_STACK(gcm);
+
+	if (lc_aead_setkey(gcm, key, sizeof(key), NULL, 0))
+		return 1;
+	memset(pt, 0xa5, sizeof(pt));
+	rc = lc_aead_decrypt(gcm, ct, pt, sizeof(ct), aad, sizeof(aad), tag,
+			     sizeof(tag));
+	if (rc != -EINVAL || gcm_not_zero(pt, sizeof(pt))) {
+		printf("AES GCM decryption with key but no IV not refused: %d\n",
+		       rc);
+		ret++;
+	}
+
+	/* AAD only (GMAC): the tag check also needs the IV */
+	if (lc_aead_setkey(gcm, key, sizeof(key), NULL, 0))
+		return 1;
+	rc = lc_aead_decrypt(gcm, NULL, NULL, 0, aad, sizeof(aad), tag,
+			     sizeof(tag));
+	if (rc != -EINVAL) {
+		printf("AES GCM AAD-only verify with key but no IV not refused: %d\n",
+		       rc);
+		ret++;
+	}
+
+	if (lc_aead_setkey(gcm, key, sizeof(key), NULL, 12) != -EINVAL) {
+		printf("AES GCM NULL IV with a length not refused\n");
+		ret++;
+	}
+
+	/* AAD on an unkeyed context is refused */
+	lc_aead_zero(gcm);
+	rc = lc_aead_enc_init(gcm, aad, sizeof(aad));
+	if (rc >= 0) {
+		printf("AES GCM AAD on an unkeyed context not refused: %d\n",
+		       rc);
+		ret++;
+	}
+
+	lc_aead_zero(gcm);
+	return ret;
+}
+
 LC_TEST_FUNC(int, main, int argc, char *argv[])
 {
 	int ret;
@@ -250,6 +315,7 @@ LC_TEST_FUNC(int, main, int argc, char *argv[])
 	}
 
 	ret = lc_aes_gcm_test(argc);
+	ret += gcm_no_iv();
 
 	ret = test_validate_status(ret, lc_aead_alg_status(lc_aes_gcm_aead), 1);
 	ret += test_print_status();

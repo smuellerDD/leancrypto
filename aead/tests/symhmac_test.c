@@ -27,6 +27,9 @@
 #include "lc_sha512.h"
 #include "lc_symhmac.h"
 #include "test_helper_common.h"
+#ifdef LC_AES_GCM
+#include "lc_aes_gcm.h"
+#endif
 #include "visibility.h"
 
 #pragma GCC diagnostic push
@@ -253,6 +256,113 @@ static int sh_zero_key(void)
 	return 0;
 }
 
+/*
+ * A key without an IV leaves no usable state. Encryption, an
+ * AAD-only tag and a NULL IV with a length are refused. Clearing the output
+ * of a failed operation is the job of lc_aead_encrypt in FIPS mode.
+ */
+static int sh_no_iv(void)
+{
+	static const uint8_t key[32] = { 0x01 };
+	static const uint8_t aad[16] = { 0x02 };
+	static const uint8_t pt[32] = { 0x03 };
+	uint8_t ct[sizeof(pt)], tag[16];
+	int ret = 0, rc;
+	LC_SH_CTX_ON_STACK(sh, lc_aes_cbc, lc_sha512);
+
+	if (lc_aead_setkey(sh, key, sizeof(key), NULL, 0))
+		return 1;
+	rc = lc_aead_encrypt(sh, pt, ct, sizeof(pt), aad, sizeof(aad), tag,
+			     sizeof(tag));
+	if (rc >= 0) {
+		printf("SymHMAC encryption with key but no IV not refused: %d\n",
+		       rc);
+		ret++;
+	}
+
+	if (lc_aead_setkey(sh, key, sizeof(key), NULL, 0))
+		return 1;
+	rc = lc_aead_encrypt(sh, NULL, NULL, 0, aad, sizeof(aad), tag,
+			     sizeof(tag));
+	if (rc >= 0) {
+		printf("SymHMAC AAD-only tag with key but no IV not refused: %d\n",
+		       rc);
+		ret++;
+	}
+
+	if (lc_aead_setkey(sh, key, sizeof(key), NULL, 16) != -EINVAL) {
+		printf("SymHMAC NULL IV with a length not refused\n");
+		ret++;
+	}
+
+	/* AAD on a context keyed without an IV is refused */
+	if (lc_aead_setkey(sh, key, sizeof(key), NULL, 0))
+		return 1;
+	rc = lc_aead_enc_init(sh, aad, sizeof(aad));
+	if (rc >= 0) {
+		printf("SymHMAC AAD with key but no IV not refused: %d\n", rc);
+		ret++;
+	}
+
+	lc_aead_zero(sh);
+	return ret;
+}
+
+/* A tag longer than the HMAC value is refused, not cut. */
+static int sh_long_tag(void)
+{
+	static const uint8_t key[32] = { 0x01 };
+	static const uint8_t iv[16] = { 0x02 };
+	static const uint8_t pt[32] = { 0x03 };
+	uint8_t ct[sizeof(pt)], out[sizeof(pt)], tag[LC_SHA512_SIZE_DIGEST + 8];
+	int ret = 0, rc;
+	LC_SH_CTX_ON_STACK(sh, lc_aes_cbc, lc_sha512);
+
+	memset(tag, 0x5a, sizeof(tag));
+	if (lc_aead_setkey(sh, key, sizeof(key), iv, sizeof(iv)))
+		return 1;
+	if (lc_aead_encrypt(sh, pt, ct, sizeof(pt), NULL, 0, tag,
+			    LC_SHA512_SIZE_DIGEST))
+		return 1;
+
+	if (lc_aead_setkey(sh, key, sizeof(key), iv, sizeof(iv)))
+		return 1;
+	rc = lc_aead_decrypt(sh, ct, out, sizeof(ct), NULL, 0, tag,
+			     sizeof(tag));
+	if (rc != -EINVAL) {
+		printf("SymHMAC SHA-512 verify with %zu byte tag not refused: %d\n",
+		       sizeof(tag), rc);
+		ret++;
+	}
+
+	lc_aead_zero(sh);
+	return ret;
+}
+
+#ifdef LC_AES_GCM
+/* The GCM IV generation refuses a context of another AEAD. */
+static int sh_gcm_generate_iv(void)
+{
+	static const uint8_t key[32] = { 0x01 };
+	uint8_t gen_iv[12];
+	int ret = 0, rc;
+	LC_SH_CTX_ON_STACK(sh, lc_aes_cbc, lc_sha512);
+
+	if (lc_aead_setkey(sh, key, sizeof(key), NULL, 0))
+		return 1;
+	rc = lc_aes_gcm_generate_iv(sh, NULL, 0, gen_iv, sizeof(gen_iv),
+				    lc_aes_gcm_iv_generate_new);
+	if (rc != -EINVAL) {
+		printf("AES-GCM IV generation on a SymHMAC context not refused: %d\n",
+		       rc);
+		ret++;
+	}
+
+	lc_aead_zero(sh);
+	return ret;
+}
+#endif
+
 static int sh_tester(void)
 {
 	int ret = 0;
@@ -333,6 +443,11 @@ static int sh_tester(void)
 	ret += sh_key_iv();
 
 	ret += sh_zero_key();
+	ret += sh_no_iv();
+	ret += sh_long_tag();
+#ifdef LC_AES_GCM
+	ret += sh_gcm_generate_iv();
+#endif
 
 	return ret;
 }

@@ -27,6 +27,7 @@
 #include "lc_symkmac.h"
 #include "math_helper.h"
 #include "ret_checkers.h"
+#include "sym_internal.h"
 #include "timecop.h"
 #include "visibility.h"
 
@@ -186,6 +187,16 @@ static int lc_kh_setkey_nocheck(void *state, const uint8_t *key, size_t keylen,
 	int ret = 0;
 
 	CKRET(!iv && !key, -EINVAL);
+	CKRET(!iv && ivlen, -EINVAL);
+
+	/*
+	 * A key without an IV does not key the state: lc_aead_setkey keeps
+	 * the key, and the IV-only lc_aead_setkey that follows sets both.
+	 * Until then the cipher and the tag refuse to work instead of using
+	 * a zero IV.
+	 */
+	if (key && !iv)
+		goto out;
 
 	if (key) {
 		CKINT(lc_kmac_xof(hash_algo, key, keylen, NULL, 0, NULL, 0,
@@ -222,6 +233,13 @@ static int lc_kh_add_aad(void *state, const uint8_t *aad, size_t aadlen)
 	struct lc_kh_cryptor *kh = state;
 	struct lc_kmac_ctx *auth_ctx = &kh->auth_ctx;
 
+	/*
+	 * A key without an IV leaves the state unkeyed: the
+	 * KMAC state is not usable until the IV is set.
+	 */
+	if (!lc_sym_ctx_has_key(&kh->sym))
+		return -ENOKEY;
+
 	/* Add the AAD data into the CSHAKE context */
 	lc_kmac_update(auth_ctx, aad, aadlen);
 
@@ -237,6 +255,12 @@ static int lc_kh_encrypt_tag(void *state, uint8_t *tag, size_t taglen)
 	if (taglen < 8)
 		return -EINVAL;
 
+	/* AAD-only input never reaches the cipher: check the key here. */
+	if (!lc_sym_ctx_has_key(&kh->sym)) {
+		lc_memset_secure(tag, 0, taglen);
+		return -ENOKEY;
+	}
+
 	/* Generate authentication tag */
 	ret = lc_kmac_final_xof(auth_ctx, tag, taglen);
 	if (ret < 0)
@@ -249,26 +273,23 @@ static int lc_kh_decrypt_authenticate(void *state, const uint8_t *tag,
 				      size_t taglen)
 {
 	struct lc_kh_cryptor *kh = state;
-	struct lc_kmac_ctx *auth_ctx = &kh->auth_ctx;
 	uint8_t calctag[128] __align(sizeof(uint64_t));
 	int ret;
 
-	if (taglen < 8)
+	/*
+	 * A tag longer than the buffer for the calculated tag is refused, not
+	 * cut to its length.
+	 */
+	if (taglen < 8 || taglen > sizeof(calctag))
 		return -EINVAL;
 
-	taglen = min_size(taglen, sizeof(calctag));
-
-	/*
-	 * Calculate the authentication tag for the processed. We do not need
-	 * to check the return code as we use the maximum tag size.
-	 */
-	CKINT(lc_kmac_final_xof(auth_ctx, calctag, taglen));
+	CKINT(lc_kh_encrypt_tag(kh, calctag, taglen));
 
 	CKRET_HARDENED(lc_memcmp_secure(calctag, taglen, tag, taglen),
 		       -EBADMSG);
 
 out:
-	lc_memset_secure(calctag, 0, taglen);
+	lc_memset_secure(calctag, 0, sizeof(calctag));
 	return ret;
 }
 
@@ -314,6 +335,11 @@ static int lc_kh_decrypt(void *state, const uint8_t *ciphertext,
 	 * Calculate the authentication tag over the ciphertext
 	 * Perform the reverse of an Encrypt-Then-MAC operation.
 	 */
+	if (!lc_sym_ctx_has_key(sym)) {
+		if (plaintext)
+			lc_memset_secure(plaintext, 0, datalen);
+		return -ENOKEY;
+	}
 	lc_kmac_update(auth_ctx, ciphertext, datalen);
 	CKINT(lc_sym_decrypt(sym, ciphertext, plaintext, datalen));
 

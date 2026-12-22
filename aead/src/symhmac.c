@@ -29,6 +29,7 @@
 #include "math_helper.h"
 #include "hmac_internal.h"
 #include "ret_checkers.h"
+#include "sym_internal.h"
 #include "visibility.h"
 
 static int lc_sh_setkey_nocheck(void *state, const uint8_t *key, size_t keylen,
@@ -197,6 +198,16 @@ static int lc_sh_setkey_nocheck(void *state, const uint8_t *key, size_t keylen,
 	int ret = 0;
 
 	CKRET(!iv && !key, -EINVAL);
+	CKRET(!iv && ivlen, -EINVAL);
+
+	/*
+	 * A key without an IV does not key the state: lc_aead_setkey keeps
+	 * the key, and the IV-only lc_aead_setkey that follows sets both.
+	 * Until then the cipher and the tag refuse to work instead of using
+	 * a zero IV.
+	 */
+	if (key && !iv)
+		goto out;
 
 	if (key) {
 		CKINT(lc_hkdf(lc_sha512, key, keylen, NULL, 0, NULL, 0,
@@ -233,6 +244,13 @@ static int lc_sh_add_aad(void *state, const uint8_t *aad, size_t aadlen)
 	struct lc_sh_cryptor *sh = state;
 	struct lc_hmac_ctx *auth_ctx = &sh->auth_ctx;
 
+	/*
+	 * A key without an IV leaves the state unkeyed: the
+	 * HMAC state is not usable until the IV is set.
+	 */
+	if (!lc_sym_ctx_has_key(&sh->sym))
+		return -ENOKEY;
+
 	/* Add the AAD data into the CSHAKE context */
 	lc_hmac_update(auth_ctx, aad, aadlen);
 
@@ -246,8 +264,15 @@ static int lc_sh_encrypt_tag(void *state, uint8_t *tag, size_t taglen)
 	uint8_t tmptag[LC_SHA_MAX_SIZE_DIGEST];
 	int ret;
 
-	if (taglen < 8)
+	/* The tag is a prefix of the HMAC value: it cannot be longer. */
+	if (taglen < 8 || taglen > lc_hmac_macsize(auth_ctx))
 		return -EINVAL;
+
+	/* AAD-only input never reaches the cipher: check the key here. */
+	if (!lc_sym_ctx_has_key(&sh->sym)) {
+		lc_memset_secure(tag, 0, taglen);
+		return -ENOKEY;
+	}
 
 	/* Generate authentication tag */
 	ret = lc_hmac_final_internal(auth_ctx, tmptag);
@@ -256,10 +281,7 @@ static int lc_sh_encrypt_tag(void *state, uint8_t *tag, size_t taglen)
 		goto out;
 	}
 
-	if (taglen < LC_SHA_MAX_SIZE_DIGEST)
-		memcpy(tag, tmptag, taglen);
-	else
-		memcpy(tag, tmptag, LC_SHA_MAX_SIZE_DIGEST);
+	memcpy(tag, tmptag, taglen);
 
 out:
 	lc_memset_secure(tmptag, 0, sizeof(tmptag));
@@ -271,21 +293,22 @@ static int lc_sh_decrypt_authenticate(void *state, const uint8_t *tag,
 {
 	struct lc_sh_cryptor *sh = state;
 	uint8_t calctag[LC_SHA_MAX_SIZE_DIGEST] __align(sizeof(uint64_t));
-	int ret;
-
-	taglen = min_size(taglen, LC_SHA_MAX_SIZE_DIGEST);
+	int ret = 0;
 
 	/*
-	 * Calculate the authentication tag for the processed. We do not need
-	 * to check the return code as we use the maximum tag size.
+	 * A tag longer than the HMAC value is refused, not cut to the length
+	 * of the HMAC value. lc_sh_encrypt_tag refuses a tag longer
+	 * than the HMAC value of the hash in use.
 	 */
+	CKRET(taglen > sizeof(calctag), -EINVAL);
+
 	CKINT(lc_sh_encrypt_tag(sh, calctag, taglen));
 
 	CKRET_HARDENED(lc_memcmp_secure(calctag, taglen, tag, taglen),
 		       -EBADMSG);
 
 out:
-	lc_memset_secure(calctag, 0, taglen);
+	lc_memset_secure(calctag, 0, sizeof(calctag));
 	return ret;
 }
 
@@ -331,6 +354,11 @@ static int lc_sh_decrypt(void *state, const uint8_t *ciphertext,
 	 * Calculate the authentication tag over the ciphertext
 	 * Perform the reverse of an Encrypt-Then-MAC operation.
 	 */
+	if (!lc_sym_ctx_has_key(sym)) {
+		if (plaintext)
+			lc_memset_secure(plaintext, 0, datalen);
+		return -ENOKEY;
+	}
 	lc_hmac_update(auth_ctx, ciphertext, datalen);
 	CKINT(lc_sym_decrypt(sym, ciphertext, plaintext, datalen));
 

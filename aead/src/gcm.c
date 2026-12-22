@@ -515,8 +515,14 @@ static int gcm_set_key_iv_nocheck(void *state, const uint8_t *key,
 	struct lc_aes_gcm_cryptor *ctx = state;
 	int ret = 0;
 
+	/* A new key needs a new IV */
+	if (key)
+		ctx->gcm_ctx.iv_set = 0;
+
 	CKINT(gcm_setkey(ctx, key, keylen, feat));
 	CKINT(gcm_setiv(ctx, iv, iv_len));
+	if (iv)
+		ctx->gcm_ctx.iv_set = 1;
 
 out:
 	return ret;
@@ -530,6 +536,8 @@ static int gcm_set_key_iv(void *state, const uint8_t *key, const size_t keylen,
 	int ret = 0;
 
 	CKNULL(ctx, -EINVAL);
+	/* SP800-38D: an IV length without an IV is malformed input */
+	CKRET(!iv && iv_len, -EINVAL);
 	gcm_ctx = &ctx->gcm_ctx;
 
 	/*
@@ -571,6 +579,9 @@ static int gcm_aad(void *state, const uint8_t *aad, size_t aad_len)
 
 	if (!ctx)
 		return -EINVAL;
+	/* AAD on an unkeyed context is refused, not taken */
+	if (!lc_sym_ctx_has_key(&ctx->sym_ctx))
+		return -ENOKEY;
 
 	gcm_ctx = &ctx->gcm_ctx;
 	rem_aad = gcm_ctx->aad_len & (AES_BLOCKSIZE - 1);
@@ -631,6 +642,15 @@ static void gcm_finalize_aad(struct lc_aes_gcm_cryptor *ctx)
  * invocation MUST be called with length mod AES_BLOCKSIZE == 0. (Only the final
  * call can have a partial block length of < 128 bits.)
  */
+/*
+ * SP800-38D: the decryption needs the IV of the message. A key set without an
+ * IV leaves no IV: the decryption is refused instead of using a zero IV.
+ */
+static inline int gcm_dec_iv_set(const struct lc_gcm_ctx *gcm_ctx)
+{
+	return gcm_ctx->iv_set;
+}
+
 static int gcm_enc_update(void *state, const uint8_t *plaintext,
 			  uint8_t *ciphertext, size_t datalen)
 {
@@ -751,6 +771,10 @@ static int gcm_dec_update(void *state, const uint8_t *ciphertext,
 	if (!lc_sym_ctx_has_key(&ctx->sym_ctx)) {
 		lc_memset_secure(plaintext, 0, datalen);
 		return -ENOKEY;
+	}
+	if (!gcm_dec_iv_set(&ctx->gcm_ctx)) {
+		lc_memset_secure(plaintext, 0, datalen);
+		return -EINVAL;
 	}
 
 	gcm_finalize_aad(ctx);
@@ -935,7 +959,10 @@ static int gcm_dec_final(void *state, const uint8_t *tag, size_t taglen)
 	struct lc_aes_gcm_cryptor *ctx = state;
 	int ret = 0;
 
+	CKNULL(ctx, -EINVAL);
 	CKRET(taglen > sizeof(check_tag), -EINVAL);
+	CKRET(!lc_sym_ctx_has_key(&ctx->sym_ctx), -ENOKEY);
+	CKRET(!gcm_dec_iv_set(&ctx->gcm_ctx), -EINVAL);
 
 	CKINT(gcm_compute_tag(ctx, check_tag, taglen));
 
@@ -1018,6 +1045,8 @@ LC_INTERFACE_FUNCTION(int, lc_aes_gcm_generate_iv, struct lc_aead_ctx *ctx,
 
 	CKNULL(ctx, -EINVAL);
 	CKNULL(iv, -EINVAL);
+	/* Only a GCM context holds the state used below */
+	CKRET(ctx->aead != lc_aes_gcm_aead, -EINVAL);
 	CKRET(!ctx->keylen, -ENOKEY);
 
 	CKRET(ivlen < 12, -EINVAL);
@@ -1047,6 +1076,7 @@ LC_INTERFACE_FUNCTION(int, lc_aes_gcm_generate_iv, struct lc_aead_ctx *ctx,
 	CKINT(gcm_setkey(gcm_ctx, ctx->key, ctx->keylen,
 			 lc_cpu_feature_available()));
 	CKINT(gcm_setiv(gcm_ctx, iv, ivlen));
+	gcm_ctx->gcm_ctx.iv_set = 1;
 
 out:
 	return ret;
