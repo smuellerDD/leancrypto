@@ -52,6 +52,7 @@ struct lc_gcm_ctx {
 
 	uint8_t rem_aad_inserted : 1; // Was remaining AAD inserted?
 	uint8_t external_iv : 1; // Was an external IV provided?
+	uint8_t iv_set : 1; // Was an IV set for the current key?
 };
 
 struct lc_aes_gcm_cryptor {
