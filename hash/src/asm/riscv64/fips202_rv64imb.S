@@ -47,7 +47,7 @@
 #include "assembler_support.h"
 
 .data
-.align 2
+.align 3
 constants_keccak:
 .quad 0x0000000000000001
 .quad 0x0000000000008082
