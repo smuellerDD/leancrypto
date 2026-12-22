@@ -23,8 +23,15 @@ kmac_kdf_rng = executable('kmac_kdf_rng',
 			     include_directories: [ include_internal_dirs ],
 			     dependencies: leancrypto
 			     )
+kmac_nokey_tester = executable('kmac_nokey_tester',
+			     [ 'kmac_nokey_tester.c', internal_src ],
+			     include_directories: [ include_internal_dirs ],
+			     dependencies: leancrypto
+			     )
 
 test('KMAC 128', kmac_128_tester, suite: regression)
+test('KMAC without a key', kmac_nokey_tester, suite: regression,
+     should_fail: fips140_negative_expect_fail)
 test('KMAC 256', kmac_256_tester, suite: regression)
 test('KMAC XOF', kmac_xof_tester, suite: regression,
      should_fail: fips140_negative_expect_fail)

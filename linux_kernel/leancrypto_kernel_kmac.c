@@ -45,6 +45,8 @@ static int lc_kernel_kmac256_init_alg(struct shash_desc *desc)
 
 	CKINT(lc_hash_init(shash_ctx));
 	sctx->final_called = 0;
+	/* The key loaded by setkey: without one, update and final refuse */
+	sctx->key_set = pctx->key_set;
 
 	memcpy(sctx->hash_ctx.hash_state, phash_ctx->hash_state,
 	       lc_hash_ctxsize(phash_ctx));

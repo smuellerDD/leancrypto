@@ -56,6 +56,17 @@ if (get_option('sha2-256').enabled() and get_option('ascon').enabled() and
 	     suite: regression, should_fail: fips140_negative_expect_fail)
 endif
 
+if (get_option('sha2-256').enabled() and get_option('ascon').enabled() and
+    get_option('hkdf').enabled() and get_option('kdf_ctr').enabled())
+	hmac_nokey_tester = executable('hmac_nokey_tester',
+				       [ 'hmac_nokey_tester.c', internal_src ],
+				       include_directories: [ include_internal_dirs ],
+				       dependencies: leancrypto
+				      )
+	test('HMAC without a key', hmac_nokey_tester, suite: regression,
+	     should_fail: fips140_negative_expect_fail)
+endif
+
 test('HMAC SHA2-256', hmac_sha2_256_tester, suite: regression)
 test('HMAC SHA2-512', hmac_sha2_512_tester, suite: regression)
 test('HMAC SHA3-224', hmac_tester, suite: regression)
