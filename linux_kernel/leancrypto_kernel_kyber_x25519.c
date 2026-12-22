@@ -51,13 +51,14 @@ static int lc_kernel_kyber_x25519_set_secret(struct crypto_kpp *tfm,
 					     unsigned int len)
 {
 	struct lc_kernel_kyber_x25519_ctx *ctx = kpp_tfm_ctx(tfm);
+	int ret;
 
 	ctx->pubkey_present = 0;
 
 	if (!buffer || !len) {
 		/* We do not need the pk at this point */
-		int ret = lc_kyber_x25519_keypair(&ctx->pk, &ctx->sk,
-						  lc_seeded_rng);
+		ret = lc_kyber_x25519_keypair(&ctx->pk, &ctx->sk,
+					      lc_seeded_rng);
 
 		if (!ret)
 			ctx->pubkey_present = 1;
@@ -69,7 +70,12 @@ static int lc_kernel_kyber_x25519_set_secret(struct crypto_kpp *tfm,
 
 	memcpy(&ctx->sk, buffer, sizeof(struct lc_kyber_x25519_sk));
 
-	return 0;
+	/* FIPS 203 input check of the ML-KEM decapsulation key: H(ek) */
+	ret = kyber_kem_iv_sk(&ctx->sk.sk);
+	if (ret)
+		lc_memset_secure(&ctx->sk, 0, sizeof(ctx->sk));
+
+	return ret;
 }
 
 /*

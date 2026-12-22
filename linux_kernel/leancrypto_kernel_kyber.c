@@ -36,24 +36,40 @@ struct lc_kernel_kyber_ctx {
 	struct lc_kyber_ss ss;
 	struct lc_kyber_ct ct;
 	bool ss_set;
+	bool sk_set;
 };
 
 static int lc_kernel_kyber_set_secret(struct crypto_kpp *tfm,
 				      const void *buffer, unsigned int len)
 {
 	struct lc_kernel_kyber_ctx *ctx = kpp_tfm_ctx(tfm);
+	int ret;
+
+	ctx->sk_set = false;
 
 	if (!buffer || !len) {
 		struct lc_kyber_pk pk;
 
 		/* We do not need the pk at this point */
-		return lc_kyber_keypair(&pk, &ctx->sk, lc_seeded_rng);
+		ret = lc_kyber_keypair(&pk, &ctx->sk, lc_seeded_rng);
+		if (!ret)
+			ctx->sk_set = true;
+		return ret;
 	}
 
 	if (len != LC_KYBER_SECRETKEYBYTES)
 		return -EINVAL;
 
 	memcpy(ctx->sk.sk, buffer, LC_KYBER_SECRETKEYBYTES);
+
+	/* FIPS 203 input check of the decapsulation key: H(ek) */
+	ret = kyber_kem_iv_sk(&ctx->sk);
+	if (ret) {
+		lc_memset_secure(&ctx->sk, 0, sizeof(ctx->sk));
+		return ret;
+	}
+
+	ctx->sk_set = true;
 
 	return 0;
 }
@@ -104,6 +120,9 @@ static int lc_kernel_kyber_gen_ct(struct kpp_request *req)
 	if (req->src_len != LC_KYBER_PUBLICKEYBYTES) {
 		/* See _lc_kyber_keypair: sk contains pk */
 		u8 *lpk = &ctx->sk.sk[LC_KYBER_INDCPA_SECRETKEYBYTES];
+
+		if (!ctx->sk_set)
+			return -EOPNOTSUPP;
 
 		/* Copy out the public key */
 		copied = sg_copy_from_buffer(
@@ -224,6 +243,10 @@ static int lc_kernel_kyber_ss(struct kpp_request *req)
 	/* Extract the local SS */
 	if (!req->src_len)
 		return lc_kernel_kyber_ss_local(req);
+
+	/* Decapsulation needs a key that passed set_secret */
+	if (!ctx->sk_set)
+		return -EOPNOTSUPP;
 
 	if (req->src_len != LC_CRYPTO_CIPHERTEXTBYTES)
 		return -EINVAL;
