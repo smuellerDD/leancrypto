@@ -33,6 +33,22 @@ union lc_xts_tweak {
 	uint8_t b[16];
 };
 
+/*
+ * lc_sym_setkey clears the tweak value, lc_sym_setiv sets it to E(Key_2, IV).
+ * An all-zero tweak value therefore means that no tweak value was set for the
+ * current key (an encrypted IV is zero with probability 2^-128, and the
+ * multiplication by alpha keeps a tweak value non-zero).
+ */
+static inline int lc_xts_tweak_set(const uint8_t tweak[AES_BLOCKLEN])
+{
+	uint8_t acc = 0;
+	unsigned int i;
+
+	for (i = 0; i < AES_BLOCKLEN; i++)
+		acc |= tweak[i];
+	return acc != 0;
+}
+
 struct lc_mode_state {
 	union lc_xts_tweak tweak;
 	const struct lc_sym *wrapped_cipher;

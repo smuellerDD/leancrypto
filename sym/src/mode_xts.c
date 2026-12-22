@@ -296,6 +296,8 @@ static int mode_xts_encrypt_iv(const struct lc_mode_state *ctx,
 static int mode_xts_encrypt(struct lc_mode_state *ctx, const uint8_t *in,
 			    uint8_t *out, size_t len)
 {
+	if (!ctx || !lc_xts_tweak_set(ctx->tweak.b))
+		return -EINVAL;
 	return mode_xts_encrypt_iv_internal(ctx, in, out, len, &ctx->tweak);
 }
 
@@ -428,6 +430,8 @@ static int mode_xts_decrypt_iv(const struct lc_mode_state *ctx,
 static int mode_xts_decrypt(struct lc_mode_state *ctx, const uint8_t *in,
 			    uint8_t *out, size_t len)
 {
+	if (!ctx || !lc_xts_tweak_set(ctx->tweak.b))
+		return -EINVAL;
 	return mode_xts_decrypt_iv_internal(ctx, in, out, len, &ctx->tweak);
 }
 
@@ -468,6 +472,10 @@ static int mode_xts_setkey(struct lc_mode_state *ctx, const uint8_t *key,
 	CKNULL(ctx, -EINVAL);
 	CKNULL(ctx->wrapped_cipher, -EINVAL);
 	CKNULL(ctx->tweak_cipher_ctx, -EINVAL);
+
+	/* A new key needs a new tweak value */
+	lc_memset_secure(ctx->tweak.b, 0, sizeof(ctx->tweak.b));
+
 	/* Ensure that key is not an odd number of bytes */
 	CKRET((keylen & 1), -EINVAL);
 
@@ -499,10 +507,27 @@ out:
 	return ret;
 }
 
+/*
+ * The tweak value is encrypted with Key_2: without a key there is no tweak
+ * value.
+ */
+static int mode_xts_tweak_key_set(const struct lc_mode_state *ctx)
+{
+	const struct lc_sym *tweak_cipher = ctx->tweak_cipher;
+
+	if (!tweak_cipher || !ctx->tweak_cipher_ctx)
+		return -EINVAL;
+	if (tweak_cipher->has_key &&
+	    !tweak_cipher->has_key(ctx->tweak_cipher_ctx))
+		return -ENOKEY;
+	return 0;
+}
+
 static int mode_xts_init_iv(const struct lc_mode_state *ctx, uint8_t *iv,
 			    size_t ivlen)
 {
 	const struct lc_sym *wrapped_cipher;
+	int ret;
 
 	if (!ctx || ivlen != AES_BLOCKLEN)
 		return -EINVAL;
@@ -510,6 +535,9 @@ static int mode_xts_init_iv(const struct lc_mode_state *ctx, uint8_t *iv,
 	wrapped_cipher = ctx->wrapped_cipher;
 	if (!wrapped_cipher || !ctx->tweak_cipher_ctx)
 		return -EINVAL;
+	ret = mode_xts_tweak_key_set(ctx);
+	if (ret)
+		return ret;
 	return wrapped_cipher->encrypt(ctx->tweak_cipher_ctx, iv, iv,
 				       AES_BLOCKLEN);
 }
@@ -518,19 +546,20 @@ static int mode_xts_setiv(struct lc_mode_state *ctx, const uint8_t *iv,
 			  size_t ivlen)
 {
 	const struct lc_sym *wrapped_cipher;
+	int ret;
 
 	if (!ctx || ivlen != AES_BLOCKLEN)
 		return -EINVAL;
 
-	memcpy(ctx->tweak.b, iv, AES_BLOCKLEN);
-
-	/*
-	 * Generate tweak - the location here implies that the key must already
-	 * be set with the setkey call.
-	 */
+	/* Generate tweak: the key must already be set with the setkey call. */
 	wrapped_cipher = ctx->wrapped_cipher;
 	if (!wrapped_cipher || !ctx->tweak_cipher_ctx)
 		return -EINVAL;
+	ret = mode_xts_tweak_key_set(ctx);
+	if (ret)
+		return ret;
+
+	memcpy(ctx->tweak.b, iv, AES_BLOCKLEN);
 	return wrapped_cipher->encrypt(ctx->tweak_cipher_ctx, ctx->tweak.b,
 				       ctx->tweak.b, AES_BLOCKLEN);
 }

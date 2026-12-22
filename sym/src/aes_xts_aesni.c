@@ -40,6 +40,8 @@ struct lc_sym_state {
 
 #define LC_AES_AESNI_XTS_BLOCK_SIZE sizeof(struct lc_sym_state)
 
+static int aes_aesni_xts_has_key(const struct lc_sym_state *ctx);
+
 static int aes_aesni_xts_encrypt_iv(const struct lc_sym_state *ctx,
 				    const uint8_t *in, uint8_t *out, size_t len,
 				    uint8_t *iv, size_t ivlen)
@@ -65,6 +67,8 @@ static int aes_aesni_xts_encrypt_iv(const struct lc_sym_state *ctx,
 static int aes_aesni_xts_encrypt(struct lc_sym_state *ctx, const uint8_t *in,
 				 uint8_t *out, size_t len)
 {
+	if (!ctx || !lc_xts_tweak_set(ctx->iv))
+		return -EINVAL;
 	return aes_aesni_xts_encrypt_iv(ctx, in, out, len, ctx->iv,
 					sizeof(ctx->iv));
 }
@@ -94,6 +98,8 @@ static int aes_aesni_xts_decrypt_iv(const struct lc_sym_state *ctx,
 static int aes_aesni_xts_decrypt(struct lc_sym_state *ctx, const uint8_t *in,
 				 uint8_t *out, size_t len)
 {
+	if (!ctx || !lc_xts_tweak_set(ctx->iv))
+		return -EINVAL;
 	return aes_aesni_xts_decrypt_iv(ctx, in, out, len, ctx->iv,
 					sizeof(ctx->iv));
 }
@@ -122,6 +128,9 @@ static int aes_aesni_xts_setkey(struct lc_sym_state *ctx, const uint8_t *key,
 
 	if (!ctx)
 		return -EINVAL;
+
+	/* A new key needs a new tweak value */
+	lc_memset_secure(ctx->iv, 0, sizeof(ctx->iv));
 
 	one_keylen = keylen >> 1;
 
@@ -158,6 +167,10 @@ static int aes_aesni_xts_init_iv(const struct lc_sym_state *ctx, uint8_t *iv,
 	if (!ctx || ivlen != AES_BLOCKLEN)
 		return -EINVAL;
 
+	/* The tweak value is encrypted with Key_2: no key, no tweak */
+	if (!aes_aesni_xts_has_key(ctx))
+		return -ENOKEY;
+
 	LC_FPU_ENABLE;
 	aesni_encrypt(iv, iv, &ctx->tweak_ctx);
 	LC_FPU_DISABLE;
@@ -170,6 +183,10 @@ static int aes_aesni_xts_setiv(struct lc_sym_state *ctx, const uint8_t *iv,
 {
 	if (!ctx || ivlen != AES_BLOCKLEN)
 		return -EINVAL;
+
+	/* The tweak value is encrypted with Key_2: no key, no tweak */
+	if (!aes_aesni_xts_has_key(ctx))
+		return -ENOKEY;
 
 	memcpy(ctx->iv, iv, AES_BLOCKLEN);
 	LC_FPU_ENABLE;
