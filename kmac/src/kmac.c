@@ -141,13 +141,19 @@ static int lc_kmac_init_nocheck(struct lc_kmac_ctx *kmac_ctx,
 	size_t added = 2;
 	int ret;
 
+	if (!kmac_ctx)
+		return -EINVAL;
+
+	/*
+	 * A failed init leaves no key, also not the key of an earlier init:
+	 * the MAC is refused until an init succeeds.
+	 */
+	kmac_ctx->key_set = 0;
+
 	CKINT(fips140_min_keysize(klen));
 
 	/* Timecop: Mark the key as sensitive data. */
 	poison(key, klen);
-
-	if (!kmac_ctx)
-		return -EINVAL;
 
 	hash_ctx = &kmac_ctx->hash_ctx;
 
@@ -187,6 +193,8 @@ static int lc_kmac_init_nocheck(struct lc_kmac_ctx *kmac_ctx,
 		       lc_hash_ctxsize(hash_ctx));
 	}
 
+	kmac_ctx->key_set = 1;
+
 out:
 	return ret;
 }
@@ -206,7 +214,8 @@ LC_INTERFACE_FUNCTION(void, lc_kmac_update, struct lc_kmac_ctx *kmac_ctx,
 {
 	struct lc_hash_ctx *hash_ctx;
 
-	if (!kmac_ctx)
+	/* Without a key the hash state is not initialized */
+	if (!kmac_ctx || !kmac_ctx->key_set)
 		return;
 	hash_ctx = &kmac_ctx->hash_ctx;
 
@@ -224,6 +233,12 @@ static int lc_kmac_final_internal(struct lc_kmac_ctx *kmac_ctx, uint8_t *mac,
 	CKNULL(kmac_ctx, -EINVAL);
 	CKNULL(mac, -EINVAL);
 	CKRET(maclen > SIZE_MAX / 8, -EOVERFLOW);
+
+	/* No MAC without a key */
+	if (!kmac_ctx->key_set) {
+		lc_memset_secure(mac, 0, maclen);
+		return -EINVAL;
+	}
 
 	hash_ctx = &kmac_ctx->hash_ctx;
 
@@ -257,6 +272,12 @@ static int lc_kmac_final_xof_internal(struct lc_kmac_ctx *kmac_ctx,
 
 	CKNULL(kmac_ctx, -EINVAL);
 	CKNULL(mac, -EINVAL);
+
+	/* No MAC without a key */
+	if (!kmac_ctx->key_set) {
+		lc_memset_secure(mac, 0, maclen);
+		return -EINVAL;
+	}
 
 	hash_ctx = &kmac_ctx->hash_ctx;
 
@@ -328,6 +349,7 @@ LC_INTERFACE_FUNCTION(void, lc_kmac_zero, struct lc_kmac_ctx *kmac_ctx)
 
 	kmac_ctx->final_called = 0;
 	kmac_ctx->rng_initialized = 0;
+	kmac_ctx->key_set = 0;
 
 	lc_hash_zero(&kmac_ctx->hash_ctx);
 	if (kmac_ctx->shadow_ctx)
@@ -436,11 +458,21 @@ static int lc_kmac_rng_generate(void *_state, const uint8_t *addtl_input,
 	if (!kmac_ctx)
 		return -EINVAL;
 
+	/* No output from an unseeded RNG */
+	if (!kmac_ctx->key_set) {
+		if (out && outlen)
+			lc_memset_secure(out, 0, outlen);
+		return -EINVAL;
+	}
+
 	if (addtl_input_len)
 		lc_kmac_update(kmac_ctx, addtl_input, addtl_input_len);
 
-	lc_kmac_final_xof_internal(kmac_ctx, out, outlen);
-	return 0;
+	/* A call without output only adds the additional input */
+	if (!outlen)
+		return 0;
+
+	return lc_kmac_final_xof_internal(kmac_ctx, out, outlen);
 }
 
 static void lc_kmac_rng_zero(void *_state)

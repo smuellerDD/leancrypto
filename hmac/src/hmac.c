@@ -136,6 +136,9 @@ LC_INTERFACE_FUNCTION(int, lc_hmac_setkey, struct lc_hmac_key *hmac_key,
 	CKINT(lc_hmac_setkey_nokeysize(hmac_key, hash, key, keylen));
 
 out:
+	/* A key that failed to load leaves no key: see lc_hmac_has_key */
+	if (ret && hmac_key)
+		lc_memset_secure(hmac_key, 0, sizeof(*hmac_key));
 	return ret;
 }
 
@@ -165,6 +168,12 @@ static int lc_hmac_init_common(struct lc_hmac_ctx *hmac_ctx,
 	CKINT(lc_hmac_reinit_internal(hmac_ctx));
 
 out:
+	/*
+	 * A failed init leaves no key, also not the key of an earlier init:
+	 * the MAC is refused until an init succeeds.
+	 */
+	if (ret && hmac_key)
+		lc_memset_secure(hmac_key, 0, sizeof(*hmac_key));
 	return ret;
 }
 
@@ -242,6 +251,16 @@ LC_INTERFACE_FUNCTION(void, lc_hmac_update, struct lc_hmac_ctx *hmac_ctx,
 }
 
 /*
+ * Setting a key K makes k_ipad = K ^ 0x36.. and k_opad = K ^ 0x5c..: the first
+ * bytes of both pads cannot be zero together. Both are zero only when no key
+ * was loaded: a new context, a zeroized context or a failed init.
+ */
+static int lc_hmac_has_key(const struct lc_hmac_key *key)
+{
+	return key && (key->k_ipad[0] | key->k_opad[0]);
+}
+
+/*
  * Returns the lc_hash_init() error of the outer hash, e.g. when the hash self
  * test failed after the HMAC operation was initialized. The MAC is
  * zero-filled in that case.
@@ -258,6 +277,13 @@ int lc_hmac_final_internal(struct lc_hmac_ctx *hmac_ctx, uint8_t *mac)
 
 	hash_ctx = &hmac_ctx->hash_ctx;
 	key = hmac_ctx->key;
+
+	/* No MAC without a key */
+	if (!lc_hmac_has_key(key)) {
+		lc_hash_zero(hash_ctx);
+		memset(mac, 0, lc_hash_digestsize(hash_ctx));
+		return -EINVAL;
+	}
 	k_opad = key->k_opad;
 
 	lc_hash_final(hash_ctx, mac);

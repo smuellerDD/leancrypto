@@ -36,6 +36,7 @@ struct lc_kmac_ctx {
 	struct lc_hash_ctx hash_ctx;
 	uint8_t final_called : 1;
 	uint8_t rng_initialized : 1;
+	uint8_t key_set : 1;
 	uint8_t *shadow_ctx;
 };
 
