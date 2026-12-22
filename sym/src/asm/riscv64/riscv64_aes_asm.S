@@ -28,6 +28,31 @@
 
 #include "assembler_support.h"
 
+.macro lc_ld_u64_unaligned dst, base, off, tmp
+    lbu     \dst, (\off)+0(\base)
+    lbu     \tmp, (\off)+1(\base)
+    slli    \tmp, \tmp, 8
+    or      \dst, \dst, \tmp
+    lbu     \tmp, (\off)+2(\base)
+    slli    \tmp, \tmp, 16
+    or      \dst, \dst, \tmp
+    lbu     \tmp, (\off)+3(\base)
+    slli    \tmp, \tmp, 24
+    or      \dst, \dst, \tmp
+    lbu     \tmp, (\off)+4(\base)
+    slli    \tmp, \tmp, 32
+    or      \dst, \dst, \tmp
+    lbu     \tmp, (\off)+5(\base)
+    slli    \tmp, \tmp, 40
+    or      \dst, \dst, \tmp
+    lbu     \tmp, (\off)+6(\base)
+    slli    \tmp, \tmp, 48
+    or      \dst, \dst, \tmp
+    lbu     \tmp, (\off)+7(\base)
+    slli    \tmp, \tmp, 56
+    or      \dst, \dst, \tmp
+.endm
+
 SYM_FUNC_START(aes_riscv64_encrypt_asm)
 SYM_FUNC_ENTER(aes_riscv64_encrypt_asm)
 .text
@@ -715,8 +740,8 @@ SYM_FUNC_ENTER(aes_riscv64_set_encrypt_key)
     li      a0,-2           # If bits != 128, 192, or 256, return -2
     j       5f
 3:
-    ld      x6,0(x10)
-    ld      x8,8(x10)
+    lc_ld_u64_unaligned x6,x10,0,x5
+    lc_ld_u64_unaligned x8,x10,8,x5
 
     sw      x13,240(x12)
 
@@ -732,7 +757,7 @@ SYM_FUNC_ENTER(aes_riscv64_set_encrypt_key)
     // jump into loop
     beq     x11,x28,1f
 
-    ld      x14,16(x10)
+    lc_ld_u64_unaligned x14,x10,16,x5
     srli    x15,x14,32
     sd      x14,16(x12)
 
@@ -740,7 +765,7 @@ SYM_FUNC_ENTER(aes_riscv64_set_encrypt_key)
     // jump into loop
     beq     x11,x29,2f
 
-    ld      x16,24(x10)
+    lc_ld_u64_unaligned x16,x10,24,x5
     srli    x17,x16,32
     sd      x16,24(x12)
 
