@@ -74,6 +74,19 @@ static int test_one(const struct lc_sym *aes, const char *name, int is_kw,
 				    lc_aes_kw_decrypt(ctx, in, out, 24));
 	}
 
+	if (is_xts) {
+		/*
+		 * The tweak value is encrypted with Key_2. Without a
+		 * key there is no tweak value.
+		 */
+		uint8_t tweak[16] = { 0 };
+
+		ret += expect_nokey(name, "XTS setiv, no key",
+				    lc_sym_setiv(ctx, tweak, sizeof(tweak)));
+		ret += expect_nokey(name, "XTS init_iv, no key",
+				    lc_sym_init_iv(ctx, tweak, sizeof(tweak)));
+	}
+
 	/* setkey rejected (invalid length): still no key */
 	if (!lc_sym_setkey(ctx, bad_key, sizeof(bad_key))) {
 		printf("%s: setkey accepted a 17-byte key\n", name);
@@ -86,6 +99,34 @@ static int test_one(const struct lc_sym *aes, const char *name, int is_kw,
 	if (lc_sym_setkey(ctx, k, klen)) {
 		printf("%s: setkey failed\n", name);
 		return ret + 1;
+	}
+	if (is_xts) {
+		static const uint8_t tweak[16] = { 0x01 };
+
+		/* A key without a tweak value is refused */
+		if (lc_sym_encrypt(ctx, in, out, 16) != -EINVAL) {
+			printf("%s: encrypt with key but no tweak not refused\n",
+			       name);
+			ret++;
+		}
+		if (lc_sym_setiv(ctx, tweak, sizeof(tweak))) {
+			printf("%s: setiv with key failed\n", name);
+			ret++;
+		}
+		/* A new key drops the tweak value of the old key */
+		if (lc_sym_setkey(ctx, k, klen)) {
+			printf("%s: second setkey failed\n", name);
+			return ret + 1;
+		}
+		if (lc_sym_decrypt(ctx, in, out, 16) != -EINVAL) {
+			printf("%s: tweak of the previous key not dropped\n",
+			       name);
+			ret++;
+		}
+		if (lc_sym_setiv(ctx, tweak, sizeof(tweak))) {
+			printf("%s: setiv with key failed\n", name);
+			ret++;
+		}
 	}
 	if (lc_sym_encrypt(ctx, in, out, 16)) {
 		printf("%s: encrypt with key failed\n", name);
