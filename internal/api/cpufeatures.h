@@ -54,6 +54,7 @@ enum lc_cpu_features {
 	LC_CPU_FEATURE_RISCV_ZKR = 1 << 23,
 	LC_CPU_FEATURE_RISCV_VESDRBG = 1 << 24, /* i-RISCV-specific */
 	LC_CPU_FEATURE_RISCV_VESDRBGSEED = 1 << 25, /* i-RISCV-specific */
+	LC_CPU_FEATURE_RISCV_ASM_ZBC = 1 << 26,
 
 	LC_CPU_FEATURE_UNSET = (1U) << 30
 };

@@ -52,6 +52,8 @@ LC_INTERFACE_FUNCTION(enum lc_cpu_features, lc_cpu_feature_available, void)
 #ifdef LINUX_KERNEL
 	if (riscv_isa_extension_available(NULL, ZBB))
 		features |= LC_CPU_FEATURE_RISCV_ASM_ZBB;
+	if (riscv_isa_extension_available(NULL, ZBC))
+		features |= LC_CPU_FEATURE_RISCV_ASM_ZBC;
 	if (riscv_isa_extension_available(NULL, ZVE64D) && may_use_simd())
 		features |= LC_CPU_FEATURE_RISCV_ASM_RVV;
 #endif
