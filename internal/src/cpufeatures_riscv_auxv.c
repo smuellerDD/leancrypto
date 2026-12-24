@@ -17,17 +17,32 @@
  * DAMAGE.
  */
 
+#include <stdint.h>
 #include <sys/auxv.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 #include "cpufeatures.h"
 #include "cpufeatures_riscv.h"
 #include "visibility.h"
 
+#ifndef __NR_riscv_hwprobe
+#define __NR_riscv_hwprobe 258
+#endif
+
+#define LC_RISCV_HWPROBE_KEY_IMA_EXT_0 4
+#define LC_RISCV_HWPROBE_EXT_ZBC (1ULL << 7)
+
+struct lc_riscv_hwprobe {
+	int64_t key;
+	uint64_t value;
+};
+
 static enum lc_cpu_features features = LC_CPU_FEATURE_UNSET;
 
 LC_INTERFACE_FUNCTION(void, lc_cpu_feature_disable, void)
 {
-	features = LC_CPU_FEATURE_RISCV;
+	features = LC_CPU_FEATURE_NONE;
 }
 
 LC_INTERFACE_FUNCTION(void, lc_cpu_feature_enable, void)
@@ -43,6 +58,10 @@ LC_INTERFACE_FUNCTION(void, lc_cpu_feature_set, enum lc_cpu_features feature)
 LC_INTERFACE_FUNCTION(enum lc_cpu_features, lc_cpu_feature_available, void)
 {
 	unsigned long c;
+	struct lc_riscv_hwprobe pair = {
+		.key = LC_RISCV_HWPROBE_KEY_IMA_EXT_0,
+		.value = 0,
+	};
 
 	if (features != LC_CPU_FEATURE_UNSET)
 		return features;
@@ -64,6 +83,10 @@ LC_INTERFACE_FUNCTION(enum lc_cpu_features, lc_cpu_feature_available, void)
 	}
 	if (c & (1 << ('b' - 'a')))
 		features |= LC_CPU_FEATURE_RISCV_ASM_ZBB;
+
+	if (syscall(__NR_riscv_hwprobe, &pair, 1, 0, NULL, 0) == 0 &&
+	    (pair.value & LC_RISCV_HWPROBE_EXT_ZBC))
+		features |= LC_CPU_FEATURE_RISCV_ASM_ZBC;
 
 	return features;
 }
