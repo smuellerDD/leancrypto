@@ -17,11 +17,27 @@
  * DAMAGE.
  */
 
+#include <stdint.h>
 #include <sys/auxv.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 #include "cpufeatures.h"
 #include "cpufeatures_riscv.h"
 #include "visibility.h"
+
+#ifndef __NR_riscv_hwprobe
+#define __NR_riscv_hwprobe 258
+#endif
+
+#define LC_RISCV_HWPROBE_KEY_IMA_EXT_0 4
+#define LC_RISCV_HWPROBE_IMA_V (1ULL << 2)
+#define LC_RISCV_HWPROBE_EXT_ZBB (1ULL << 4)
+
+struct lc_riscv_hwprobe {
+	int64_t key;
+	uint64_t value;
+};
 
 static enum lc_cpu_features features = LC_CPU_FEATURE_UNSET;
 
@@ -43,26 +59,30 @@ LC_INTERFACE_FUNCTION(void, lc_cpu_feature_set, enum lc_cpu_features feature)
 LC_INTERFACE_FUNCTION(enum lc_cpu_features, lc_cpu_feature_available, void)
 {
 	unsigned long c;
+	struct lc_riscv_hwprobe pair = {
+		.key = LC_RISCV_HWPROBE_KEY_IMA_EXT_0,
+		.value = 0,
+	};
 
 	if (features != LC_CPU_FEATURE_UNSET)
 		return features;
 
-	c = getauxval(AT_HWCAP);
 	features = LC_CPU_FEATURE_RISCV;
 
 	features |= lc_cpu_features_riscv_common();
 
-	if (c & (1 << ('v' - 'a'))) {
-		/*
-		 * TODO older kernels do not report the B
-		 * extensions properly. It is assumed that
-		 * the B extensions are present along with
-		 * the V extensions.
-		 */
-		features |= LC_CPU_FEATURE_RISCV_ASM_ZBB;
-		features |= LC_CPU_FEATURE_RISCV_ASM_RVV;
+	if (syscall(__NR_riscv_hwprobe, &pair, 1, 0, NULL, 0) == 0) {
+		if (pair.value & LC_RISCV_HWPROBE_IMA_V)
+			features |= LC_CPU_FEATURE_RISCV_ASM_RVV;
+		if (pair.value & LC_RISCV_HWPROBE_EXT_ZBB)
+			features |= LC_CPU_FEATURE_RISCV_ASM_ZBB;
+		return features;
 	}
-	if (c & (1 << ('b' - 'a')))
+
+	c = getauxval(AT_HWCAP);
+	if (c & (1UL << ('v' - 'a')))
+		features |= LC_CPU_FEATURE_RISCV_ASM_RVV;
+	if (c & (1UL << ('b' - 'a')))
 		features |= LC_CPU_FEATURE_RISCV_ASM_ZBB;
 
 	return features;
