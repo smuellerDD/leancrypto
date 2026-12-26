@@ -113,6 +113,18 @@ if (get_option('sha3').enabled() and
 	endif
 endif
 
+if (get_option('dilithium_87').enabled() or
+    get_option('sphincs_shake_128f').enabled())
+	signature_ph_length = executable('signature_ph_length',
+			   [ 'signature_ph_length.c', internal_src ],
+			   include_directories: [ include_dirs,
+						  include_internal_dirs ],
+			   dependencies: leancrypto_static_lib,
+			  )
+	test('Signature pre-hash digest length', signature_ph_length,
+	     suite: regression, should_fail: fips140_negative_expect_fail)
+endif
+
 if ((get_option('dilithium_87').enabled() or
      get_option('dilithium_65').enabled() or
      get_option('dilithium_44').enabled()) and
