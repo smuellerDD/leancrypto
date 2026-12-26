@@ -22,6 +22,7 @@
 #include "lc_sha512.h"
 #include "compare.h"
 #include "fips_mode.h"
+#include "helper.h"
 #include "selftest_rng.h"
 #include "ret_checkers.h"
 #include "test_helper_common.h"
@@ -219,8 +220,10 @@ static int ed25519ph_siggen_rfc8032_tester(void)
 			 0xa1, 0x0b, 0x8c, 0x61, 0xe6, 0x36, 0x06, 0x2a,
 			 0xaa, 0xd1, 0x1c, 0x2a, 0x26, 0x08, 0x34, 0x06 }
 	};
+	static const size_t wrong_len[] = { 0, 32, LC_SHA512_SIZE_DIGEST - 1 };
 	struct lc_ed25519_sig sig;
 	uint8_t digest[LC_SHA512_SIZE_DIGEST];
+	unsigned int i;
 	int ret;
 
 	lc_hash(lc_sha512, msg, sizeof(msg), digest);
@@ -229,6 +232,19 @@ static int ed25519ph_siggen_rfc8032_tester(void)
 		  "ED25519ph Verify failed\n");
 	lc_compare(sig.sig, exp_sig.sig, sizeof(exp_sig.sig),
 		   "ED25519ph Signature\n");
+
+	/* PH(M) must be a SHA-512 digest */
+	for (i = 0; i < ARRAY_SIZE(wrong_len); i++) {
+		if (lc_ed25519ph_sign(&sig, digest, wrong_len[i], &sk, NULL) !=
+			    -EINVAL ||
+		    lc_ed25519ph_verify(&exp_sig, digest, wrong_len[i], &pk) !=
+			    -EINVAL) {
+			printf("ED25519ph accepted a %zu bytes digest\n",
+			       wrong_len[i]);
+			ret = -EINVAL;
+			goto out;
+		}
+	}
 
 out:
 	return ret ? 1 : 0;

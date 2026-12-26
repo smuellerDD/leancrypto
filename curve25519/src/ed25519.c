@@ -488,6 +488,10 @@ LC_INTERFACE_FUNCTION(int, lc_ed25519_sign, struct lc_ed25519_sig *sig,
 	if (!non_pqc_algs_enabled())
 		return -EOPNOTSUPP;
 
+	/* RFC 8032 section 5.1: PH(M) is the SHA-512 digest of M */
+	if (mlen != LC_SHA512_SIZE_DIGEST)
+		return -EINVAL;
+
 	lc_ed25519_sign_tester();
 	LC_SELFTEST_COMPLETED(LC_ALG_STATUS_ED25519_SIGGEN);
 
@@ -701,6 +705,10 @@ LC_INTERFACE_FUNCTION(int, lc_ed25519_verify, const struct lc_ed25519_sig *sig,
 {
 	if (!non_pqc_algs_enabled())
 		return -EOPNOTSUPP;
+
+	/* RFC 8032 section 5.1: PH(M) is the SHA-512 digest of M */
+	if (mlen != LC_SHA512_SIZE_DIGEST)
+		return -EINVAL;
 
 	lc_ed25519_verify_tester();
 	LC_SELFTEST_COMPLETED(LC_ALG_STATUS_ED25519_SIGVER);

@@ -608,6 +608,10 @@ LC_INTERFACE_FUNCTION(int, lc_ed448ph_sign, struct lc_ed448_sig *sig,
 	CKNULL(sig, -EINVAL);
 	CKNULL(sk, -EINVAL);
 
+	/* RFC 8032 section 5.2: PH(M) is the 64 byte SHAKE256 digest of M */
+	if (mlen != EDDSA_PREHASH_BYTES)
+		return -EINVAL;
+
 	lc_ed448_sign_tester();
 	LC_SELFTEST_COMPLETED(LC_ALG_STATUS_ED448_SIGGEN);
 
@@ -863,6 +867,10 @@ LC_INTERFACE_FUNCTION(int, lc_ed448ph_verify, const struct lc_ed448_sig *sig,
 
 	lc_ed448_verify_tester();
 	LC_SELFTEST_COMPLETED(LC_ALG_STATUS_ED448_SIGVER);
+
+	/* RFC 8032 section 5.2: PH(M) is the 64 byte SHAKE256 digest of M */
+	if (mlen != EDDSA_PREHASH_BYTES)
+		return -EINVAL;
 
 	CKINT(curveed448_verify(sig->sig, pk->pk, msg, mlen, 1, NULL));
 
