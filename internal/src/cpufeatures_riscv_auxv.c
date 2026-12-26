@@ -66,27 +66,25 @@ LC_INTERFACE_FUNCTION(enum lc_cpu_features, lc_cpu_feature_available, void)
 	if (features != LC_CPU_FEATURE_UNSET)
 		return features;
 
-	c = getauxval(AT_HWCAP);
 	features = LC_CPU_FEATURE_RISCV;
 
 	features |= lc_cpu_features_riscv_common();
 
-	if (c & (1 << ('v' - 'a'))) {
-		/*
-		 * TODO older kernels do not report the B
-		 * extensions properly. It is assumed that
-		 * the B extensions are present along with
-		 * the V extensions.
-		 */
-		features |= LC_CPU_FEATURE_RISCV_ASM_ZBB;
-		features |= LC_CPU_FEATURE_RISCV_ASM_RVV;
+	if (syscall(__NR_riscv_hwprobe, &pair, 1, 0, NULL, 0) == 0) {
+		if (pair.value & LC_RISCV_HWPROBE_IMA_V)
+			features |= LC_CPU_FEATURE_RISCV_ASM_RVV;
+		if (pair.value & LC_RISCV_HWPROBE_EXT_ZBB)
+			features |= LC_CPU_FEATURE_RISCV_ASM_ZBB;
+		if (pair.value & LC_RISCV_HWPROBE_EXT_ZBC)
+			features |= LC_CPU_FEATURE_RISCV_ASM_ZBC;
+		return features;
 	}
-	if (c & (1 << ('b' - 'a')))
-		features |= LC_CPU_FEATURE_RISCV_ASM_ZBB;
 
-	if (syscall(__NR_riscv_hwprobe, &pair, 1, 0, NULL, 0) == 0 &&
-	    (pair.value & LC_RISCV_HWPROBE_EXT_ZBC))
-		features |= LC_CPU_FEATURE_RISCV_ASM_ZBC;
+	c = getauxval(AT_HWCAP);
+	if (c & (1UL << ('v' - 'a')))
+		features |= LC_CPU_FEATURE_RISCV_ASM_RVV;
+	if (c & (1UL << ('b' - 'a')))
+		features |= LC_CPU_FEATURE_RISCV_ASM_ZBB;
 
 	return features;
 }

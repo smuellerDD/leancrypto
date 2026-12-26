@@ -61,7 +61,10 @@ LC_CONSTRUCTOR(chacha20_fastest_impl, LC_INIT_PRIO_ALGO)
 		LC_FILL_DFLT_IMPL(avx512)
 	} else if (feat & LC_CPU_FEATURE_INTEL_AVX2) {
 		LC_FILL_DFLT_IMPL(avx2)
-	} else if (feat & LC_CPU_FEATURE_RISCV_ASM_RVV) {
+	} else if ((feat & (LC_CPU_FEATURE_RISCV_ASM_RVV |
+			    LC_CPU_FEATURE_RISCV_ASM_ZBB)) ==
+		   (LC_CPU_FEATURE_RISCV_ASM_RVV |
+		    LC_CPU_FEATURE_RISCV_ASM_ZBB)) {
 		LC_FILL_DFLT_IMPL(riscv64_v_zbb)
 	} else {
 		/* do nothing as the C definitions are used automatically */
@@ -77,7 +80,9 @@ LC_CONSTRUCTOR(chacha20_fastest_impl, LC_INIT_PRIO_ALGO)
 	if (!(feat & LC_CPU_FEATURE_INTEL_AVX2)) {
 		LC_FILL_ACCEL_WITH_C(avx2)
 	}
-	if (!(feat & LC_CPU_FEATURE_RISCV_ASM_RVV)) {
+	if ((feat & (LC_CPU_FEATURE_RISCV_ASM_RVV |
+		     LC_CPU_FEATURE_RISCV_ASM_ZBB)) !=
+	    (LC_CPU_FEATURE_RISCV_ASM_RVV | LC_CPU_FEATURE_RISCV_ASM_ZBB)) {
 		LC_FILL_ACCEL_WITH_C(riscv64_v_zbb)
 	}
 }
