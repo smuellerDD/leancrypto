@@ -39,6 +39,38 @@ void hqc_kem_dec_selftest(int (*_lc_hqc_dec)(struct lc_hqc_ss *ss,
 					     const struct lc_hqc_ct *ct,
 					     const struct lc_hqc_sk *sk));
 
+/*
+ * All implementations of HQC share one self-test status flag. A dispatcher
+ * that may fall back from an accelerated implementation to another one (for
+ * example when SIMD is not usable in the calling context) must test both with
+ * the _fallback variants, so that the fallback never runs untested.
+ *
+ * The fallback is only tested in the Linux kernel where may_use_simd() can
+ * change the selected implementation at runtime. In user space, the selection
+ * only changes on explicit request by the caller via lc_cpu_feature_*.
+ */
+void hqc_kem_keygen_selftest_fallback(
+	int (*_lc_hqc_keypair)(struct lc_hqc_pk *pk, struct lc_hqc_sk *sk,
+			       struct lc_rng_ctx *rng_ctx),
+	int (*_lc_hqc_keypair_fallback)(struct lc_hqc_pk *pk,
+					struct lc_hqc_sk *sk,
+					struct lc_rng_ctx *rng_ctx));
+
+void hqc_kem_enc_selftest_fallback(
+	int (*_lc_hqc_enc)(struct lc_hqc_ct *ct, struct lc_hqc_ss *ss,
+			   const struct lc_hqc_pk *pk,
+			   struct lc_rng_ctx *rng_ctx),
+	int (*_lc_hqc_enc_fallback)(struct lc_hqc_ct *ct, struct lc_hqc_ss *ss,
+				    const struct lc_hqc_pk *pk,
+				    struct lc_rng_ctx *rng_ctx));
+
+void hqc_kem_dec_selftest_fallback(
+	int (*_lc_hqc_dec)(struct lc_hqc_ss *ss, const struct lc_hqc_ct *ct,
+			   const struct lc_hqc_sk *sk),
+	int (*_lc_hqc_dec_fallback)(struct lc_hqc_ss *ss,
+				    const struct lc_hqc_ct *ct,
+				    const struct lc_hqc_sk *sk));
+
 #ifdef __cplusplus
 }
 #endif
