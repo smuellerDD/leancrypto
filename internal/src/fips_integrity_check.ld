@@ -1,4 +1,14 @@
 SECTIONS {
+	.init :
+	{
+		PROVIDE(lc_fips_start_init = .);
+		KEEP(*(SORT_NONE(.init)))
+		PROVIDE(lc_fips_end_init = .);
+	}
+}
+INSERT BEFORE .text;
+
+SECTIONS {
 	.lc_fips_rodata : { *(.lc_fips_rodata) }
 }
 INSERT AFTER .rodata;
@@ -7,10 +17,6 @@ SECTIONS
 {
 	.lc_fips_integrity_hash :
 	{
-		/* Executable code */
-		PROVIDE(lc_fips_start_init = ADDR(.init));
-		PROVIDE(lc_fips_end_init = ADDR(.init) + SIZEOF(.init));
-
 		/* Executable code */
 		PROVIDE(lc_fips_start_text = ADDR(.text));
 		PROVIDE(lc_fips_end_text = ADDR(.text) + SIZEOF(.text));
