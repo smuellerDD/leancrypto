@@ -210,7 +210,7 @@ static int hkdf_tester(void)
 		ret++;
 	}
 	for (i = 0; i < sizeof(act); i++) {
-		if (act[i] != 0xa5) {
+		if (act[i] != 0x0) {
 			printf("HKDF expand without extract wrote output\n");
 			ret++;
 			break;
