@@ -62,13 +62,9 @@ static int dilithium_ph_length(const struct lc_hash *ph)
 	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
 	LC_SELFTEST_DRNG_CTX_ON_STACK(selftest_rng);
 
-	ret = lc_dilithium_keypair(&ws->pk, &ws->sk, selftest_rng,
-				   LC_DILITHIUM_87);
-	if (ret == -EOPNOTSUPP) {
-		ret = 0;
-		goto out;
-	}
-	CKINT(ret);
+	CKINT(lc_dilithium_keypair(&ws->pk, &ws->sk, selftest_rng,
+				   LC_DILITHIUM_87));
+
 	CKINT(lc_dilithium_ctx_alloc(&ctx));
 
 	/* Correct digest length */
@@ -121,13 +117,9 @@ static int sphincs_ph_length(const struct lc_hash *ph)
 	LC_DECLARE_MEM(ws, struct workspace, sizeof(uint64_t));
 	LC_SELFTEST_DRNG_CTX_ON_STACK(selftest_rng);
 
-	ret = lc_sphincs_keypair(&ws->pk, &ws->sk, selftest_rng,
-				 LC_SPHINCS_SHAKE_128f);
-	if (ret == -EOPNOTSUPP) {
-		ret = 0;
-		goto out;
-	}
-	CKINT(ret);
+	CKINT(lc_sphincs_keypair(&ws->pk, &ws->sk, selftest_rng,
+				 LC_SPHINCS_SHAKE_128f));
+
 	CKINT(lc_sphincs_ctx_alloc(&ctx));
 
 	/* Correct digest length */
