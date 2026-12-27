@@ -148,7 +148,7 @@ static int lc_hmac_init_common(struct lc_hmac_ctx *hmac_ctx,
 {
 	const struct lc_hash_ctx *hash_ctx;
 	const struct lc_hash *hash;
-	struct lc_hmac_key *hmac_key;
+	struct lc_hmac_key *hmac_key = NULL;
 	int ret = 0;
 
 	CKNULL(hmac_ctx, -EINVAL);
