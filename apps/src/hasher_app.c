@@ -259,6 +259,8 @@ static int hasher(struct lc_hash_ctx *hash_ctx,
 	uint8_t md[64];
 	int ret = 0;
 
+	CKINT(lc_hash_init(hash_ctx));
+
 	if (filename) {
 		do {
 			CKINT(mmap_file(filename, &memblock, &size, &mapped,
@@ -326,8 +328,6 @@ static int hasher_files(const struct hasher_options *parsed_opts,
 
 	if (!files)
 		return -EINVAL;
-
-	CKINT(lc_hash_init(hash_ctx));
 
 	for (i = 0; i < files; i++) {
 		FILE *out = stdout;
