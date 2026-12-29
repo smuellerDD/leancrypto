@@ -479,7 +479,12 @@ int lc_x509_extension_critical(void *context, size_t hdrlen, unsigned char tag,
 	(void)hdrlen;
 	(void)tag;
 
-	if (vlen != 1)
+	/*
+	 * RFC 5280 requires DER: a BOOLEAN is 0x00 or 0xFF. Another value
+	 * would be TRUE under BER, but read as FALSE here: a critical
+	 * extension would be treated as non-critical.
+	 */
+	if (vlen != 1 || (value[0] != ASN1_TRUE && value[0] != ASN1_FALSE))
 		return -EBADMSG;
 
 	ctx->extension_critical = (value[0] == ASN1_TRUE);
@@ -592,7 +597,8 @@ int lc_x509_basic_constraints_ca(void *context, size_t hdrlen,
 	(void)hdrlen;
 	(void)tag;
 
-	if (vlen != 1)
+	/* DER BOOLEAN: 0x00 or 0xFF */
+	if (vlen != 1 || (value[0] != ASN1_TRUE && value[0] != ASN1_FALSE))
 		return -EBADMSG;
 
 	ctx->extension_critical = (value[0] == ASN1_TRUE);
@@ -717,52 +723,37 @@ int lc_x509_process_extension(void *context, size_t hdrlen, unsigned char tag,
 	if (ctx->last_oid == OID_subjectKeyIdentifier) {
 		CKINT(lc_asn1_ber_decoder(&lc_x509_skid_decoder, ctx, value,
 					  vlen));
-	}
-
-	if (ctx->last_oid == OID_keyUsage) {
+	} else if (ctx->last_oid == OID_keyUsage) {
 		CKINT(lc_asn1_ber_decoder(&lc_x509_keyusage_decoder, ctx, value,
 					  vlen));
-	}
-
-	if (ctx->last_oid == OID_authorityKeyIdentifier) {
+	} else if (ctx->last_oid == OID_authorityKeyIdentifier) {
 		/* Get hold of the CA key fingerprint */
 		ctx->raw_akid = value;
 		ctx->raw_akid_size = vlen;
-		return 0;
-	}
-
-	if (ctx->last_oid == OID_basicConstraints) {
+	} else if (ctx->last_oid == OID_basicConstraints) {
 		CKINT(lc_asn1_ber_decoder(&lc_x509_basic_constraints_decoder,
 					  ctx, value, vlen));
-	}
-
-	if (ctx->last_oid == OID_extKeyUsage) {
+	} else if (ctx->last_oid == OID_extKeyUsage) {
 		CKINT(lc_asn1_ber_decoder(&lc_x509_eku_decoder, ctx, value,
 					  vlen));
-	}
-
-	if (ctx->last_oid == OID_subjectAltName) {
+	} else if (ctx->last_oid == OID_subjectAltName) {
 		ctx->name_segments = &ctx->cert->san_directory_name_segments;
 		ret = lc_asn1_ber_decoder(&lc_x509_san_decoder, ctx, value,
 					  vlen);
 		ctx->name_segments = NULL;
 		if (ret)
 			goto out;
+	} else {
+		/*
+		 * RFC 5280 4.2: "if a certificate contains a critical
+		 * extension that is not recognized, it MUST be rejected."
+		 * An extension with a known OID that is not processed here,
+		 * such as nameConstraints or certificatePolicies, is not
+		 * recognized either.
+		 */
+		printf_debug("unhandled extension\n");
+		CKRET(ctx->extension_critical, -ENOPKG);
 	}
-
-	if (ctx->last_oid == OID_nameConstraints) {
-		//TODO
-		printf_debug("unhandled name constraint\n");
-		if (ctx->extension_critical)
-			return -ENOPKG;
-	}
-
-	/*
-	 * RFC 5280 4.2: "if a certificate contains a critical extension
-	 * that is not recognized, it MUST be rejected."
-	 */
-	if (ctx->last_oid == OID__NR && ctx->extension_critical)
-		return -ENOPKG;
 
 out:
 	/* As we now have consumed the extension, unset the criticality */
@@ -1040,6 +1031,33 @@ int lc_x509_akid_note_OID(void *context, size_t hdrlen, unsigned char tag,
 	return x509_note_OID(context, hdrlen, tag, value, vlen);
 }
 
+/*
+ * The outermost element must be a DER-encoded SEQUENCE that spans the
+ * whole input: no data may follow it, and its length is definite.
+ */
+static int lc_x509_check_der_length(const uint8_t *data, size_t datalen)
+{
+	size_t len, hdr = 2, n;
+
+	if (datalen < 2 || data[0] != 0x30)
+		return -EBADMSG;
+
+	len = data[1];
+	if (len & 0x80) {
+		/* Long form with 1 to 3 length octets, as the decoder allows */
+		n = len & 0x7f;
+		if (n < 1 || n > 3 || datalen < 2 + n)
+			return -EBADMSG;
+		for (len = 0; n > 0; n--, hdr++)
+			len = (len << 8) | data[hdr];
+	}
+
+	if (len != datalen - hdr)
+		return -EBADMSG;
+
+	return 0;
+}
+
 int lc_x509_version(void *context, size_t hdrlen, unsigned char tag,
 		    const uint8_t *value, size_t vlen)
 {
@@ -1049,7 +1067,8 @@ int lc_x509_version(void *context, size_t hdrlen, unsigned char tag,
 	(void)hdrlen;
 	(void)tag;
 
-	if (vlen != 1)
+	/* RFC 5280 section 4.1.2.1: v1 (0), v2 (1) or v3 (2) */
+	if (vlen != 1 || value[0] > 2)
 		return -EBADMSG;
 
 	cert->x509_version = value[0];
@@ -1098,6 +1117,9 @@ LC_INTERFACE_FUNCTION(int, lc_x509_cert_decode,
 
 	x509->raw_cert = data;
 	x509->raw_cert_size = datalen;
+
+	/* RFC 5280 requires DER: the certificate is the whole input */
+	CKINT(lc_x509_check_der_length(data, datalen));
 
 	/* Attempt to decode the certificate */
 	CKINT(lc_asn1_ber_decoder(&lc_x509_decoder, &ctx, data, datalen));

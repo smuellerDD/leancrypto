@@ -546,6 +546,35 @@ if get_option('x509_generator').enabled()
 			should_fail: fips140_negative_expect_fail)
 	endif
 
+	# RFC 5280 DER rules: each certificate is ed448_cacert.der with one
+	# change, and must be refused
+	if get_option('ed448').enabled()
+		test('X.509 refused - BER BOOLEAN critical flag', asn1_tester,
+			args: [ '-x', '-f',
+				certdir + 'ed448_cacert_ber_critical.der' ],
+			suite: regression, should_fail: true)
+		test('X.509 refused - BER BOOLEAN cA', asn1_tester,
+			args: [ '-x', '-f',
+				certdir + 'ed448_cacert_ber_ca.der' ],
+			suite: regression, should_fail: true)
+		test('X.509 refused - unknown version', asn1_tester,
+			args: [ '-x', '-f',
+				certdir + 'ed448_cacert_version5.der' ],
+			suite: regression, should_fail: true)
+		test('X.509 refused - critical unprocessed extension', asn1_tester,
+			args: [ '-x', '-f',
+				certdir + 'ed448_cacert_critical_unprocessed.der' ],
+			suite: regression, should_fail: true)
+		test('X.509 refused - trailing data', asn1_tester,
+			args: [ '-x', '-f',
+				certdir + 'ed448_cacert_trailing.der' ],
+			suite: regression, should_fail: true)
+		test('X.509 refused - empty serial number', asn1_tester,
+			args: [ '-x', '-f',
+				certdir + 'ed448_cacert_empty_serial.der' ],
+			suite: regression, should_fail: true)
+	endif
+
 	if get_option('dilithium_ed25519').enabled()
 		composite_sig_domsep = executable('composite_sig_domsep',
 			 [ 'composite_sig_domsep.c' ],
