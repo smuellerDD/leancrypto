@@ -66,11 +66,11 @@ LC_INTERFACE_FUNCTION(int, lc_rng_generate, struct lc_rng_ctx *ctx,
 	void *rng_state;
 
 	/*
-	 * The out parameter is not checked as we allow a NULL pointer, i.e.
+	 * A NULL out parameter is allowed with a zero outlen, i.e.
 	 * the caller does not request a generation, but a DRBG update
 	 * trigger.
 	 */
-	if (!ctx)
+	if (!ctx || (!out && outlen) || (!addtl_input && addtl_input_len))
 		return -EINVAL;
 
 	rng = ctx->rng;
@@ -90,7 +90,7 @@ LC_INTERFACE_FUNCTION(int, lc_rng_seed, struct lc_rng_ctx *ctx,
 	const struct lc_rng *rng;
 	void *rng_state;
 
-	if (!ctx)
+	if (!ctx || (!seed && seedlen) || (!persbuf && perslen))
 		return -EINVAL;
 
 	rng = ctx->rng;

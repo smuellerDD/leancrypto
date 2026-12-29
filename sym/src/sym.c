@@ -42,7 +42,7 @@ LC_INTERFACE_FUNCTION(int, lc_sym_setkey, struct lc_sym_ctx *ctx,
 {
 	const struct lc_sym *sym;
 
-	if (!ctx)
+	if (!ctx || (!key && keylen))
 		return -EINVAL;
 
 	sym = ctx->sym;
@@ -54,7 +54,7 @@ LC_INTERFACE_FUNCTION(int, lc_sym_setiv, struct lc_sym_ctx *ctx,
 {
 	const struct lc_sym *sym;
 
-	if (!ctx)
+	if (!ctx || (!iv && ivlen))
 		return -EINVAL;
 
 	sym = ctx->sym;
@@ -66,7 +66,7 @@ LC_INTERFACE_FUNCTION(int, lc_sym_getiv, const struct lc_sym_ctx *ctx,
 {
 	const struct lc_sym *sym;
 
-	if (!ctx)
+	if (!ctx || (!iv && ivlen))
 		return -EINVAL;
 
 	sym = ctx->sym;
@@ -78,7 +78,7 @@ LC_INTERFACE_FUNCTION(int, lc_sym_encrypt, struct lc_sym_ctx *ctx,
 {
 	const struct lc_sym *sym;
 
-	if (!ctx)
+	if (!ctx || ((!in || !out) && len))
 		return -EINVAL;
 
 	if (!lc_sym_ctx_has_key(ctx))
@@ -93,7 +93,7 @@ LC_INTERFACE_FUNCTION(int, lc_sym_decrypt, struct lc_sym_ctx *ctx,
 {
 	const struct lc_sym *sym;
 
-	if (!ctx)
+	if (!ctx || ((!in || !out) && len))
 		return -EINVAL;
 
 	if (!lc_sym_ctx_has_key(ctx))
@@ -109,7 +109,8 @@ LC_INTERFACE_FUNCTION(int, lc_sym_encrypt_iv, const struct lc_sym_ctx *ctx,
 {
 	const struct lc_sym *sym;
 
-	if (!ctx)
+	if (!ctx || ((!in || !out) && len) ||
+	    (!iv && ivlen))
 		return -EINVAL;
 
 	if (!lc_sym_ctx_has_key(ctx))
@@ -125,7 +126,8 @@ LC_INTERFACE_FUNCTION(int, lc_sym_decrypt_iv, const struct lc_sym_ctx *ctx,
 {
 	const struct lc_sym *sym;
 
-	if (!ctx)
+	if (!ctx || ((!in || !out) && len) ||
+	    (!iv && ivlen))
 		return -EINVAL;
 
 	if (!lc_sym_ctx_has_key(ctx))
@@ -140,7 +142,7 @@ LC_INTERFACE_FUNCTION(int, lc_sym_init_iv, const struct lc_sym_ctx *ctx,
 {
 	const struct lc_sym *sym;
 
-	if (!ctx)
+	if (!ctx || (!iv && ivlen))
 		return -EINVAL;
 
 	sym = ctx->sym;

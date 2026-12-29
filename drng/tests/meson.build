@@ -197,6 +197,13 @@ if get_option('drbg_hash').enabled()
 				include_directories: [ include_internal_dirs ],
 				dependencies: leancrypto
 				)
+	hash_drbg_null_tester = executable('hash_drbg_null_tester',
+				[ 'hash_drbg_null_tester.c', internal_src ],
+				include_directories: [ include_internal_dirs ],
+				dependencies: leancrypto
+				)
+	test('DRNG NULL buffer refusal', hash_drbg_null_tester,
+	     suite: regression)
 	test('DRNG Hash SHA2-512', hash_sha2_drbg_tester, suite: regression)
 	test('DRNG Hash SHA2-512 large', hash_sha2_drbg_tester_large,
 	     timeout: 1500, is_parallel: false, suite: performance)

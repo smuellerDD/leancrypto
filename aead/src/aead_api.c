@@ -81,6 +81,7 @@ LC_INTERFACE_FUNCTION(int, lc_aead_setkey, struct lc_aead_ctx *ctx,
 	int ret = 0;
 
 	CKNULL(ctx, -EINVAL);
+	CKRET((!key && keylen) || (!iv && ivlen), -EINVAL);
 	/* Ensure that maximum key size can be stored */
 	BUILD_BUG_ON(LC_AEAD_MAX_KEYSIZE > sizeof(ctx->keylen) * 256);
 
@@ -141,6 +142,7 @@ LC_INTERFACE_FUNCTION(int, lc_aead_setkey_from_ctx, struct lc_aead_ctx *ctx,
 
 	CKNULL(ctx, -EINVAL);
 	CKNULL(key_ctx, -EINVAL);
+	CKRET(!iv && ivlen, -EINVAL);
 	CKRET(!key_ctx->keylen, -ENOKEY);
 	/* It is only permissible to use the key with the same algorithm */
 	CKRET(ctx->aead != key_ctx->aead, -ENOPKG);
@@ -182,6 +184,9 @@ LC_INTERFACE_FUNCTION(int, lc_aead_encrypt, struct lc_aead_ctx *ctx,
 	if (!plaintext)
 		plaintext = ciphertext;
 
+	if ((!ciphertext && datalen) || (!aad && aadlen) || (!tag && taglen))
+		return -EINVAL;
+
 	return aead->encrypt(aead_state, plaintext, ciphertext, datalen, aad,
 			     aadlen, tag, taglen);
 }
@@ -200,6 +205,9 @@ LC_INTERFACE_FUNCTION(int, lc_aead_enc_init, struct lc_aead_ctx *ctx,
 
 	if (!aead || !aead_state || !aead->enc_init)
 		return -EOPNOTSUPP;
+
+	if (!aad && aadlen)
+		return -EINVAL;
 
 	return aead->enc_init(aead_state, aad, aadlen);
 }
@@ -227,6 +235,9 @@ LC_INTERFACE_FUNCTION(int, lc_aead_enc_update, struct lc_aead_ctx *ctx,
 	if (!plaintext)
 		plaintext = ciphertext;
 
+	if (!ciphertext && datalen)
+		return -EINVAL;
+
 	return aead->enc_update(aead_state, plaintext, ciphertext, datalen);
 }
 
@@ -244,6 +255,9 @@ LC_INTERFACE_FUNCTION(int, lc_aead_enc_final, struct lc_aead_ctx *ctx,
 
 	if (!aead || !aead_state || !aead->enc_final)
 		return -EOPNOTSUPP;
+
+	if (!tag && taglen)
+		return -EINVAL;
 
 	return aead->enc_final(aead_state, tag, taglen);
 }
@@ -272,6 +286,9 @@ LC_INTERFACE_FUNCTION(int, lc_aead_decrypt, struct lc_aead_ctx *ctx,
 	if (!ciphertext)
 		ciphertext = plaintext;
 
+	if ((!plaintext && datalen) || (!aad && aadlen) || (!tag && taglen))
+		return -EINVAL;
+
 	return aead->decrypt(aead_state, ciphertext, plaintext, datalen, aad,
 			     aadlen, tag, taglen);
 }
@@ -290,6 +307,9 @@ LC_INTERFACE_FUNCTION(int, lc_aead_dec_init, struct lc_aead_ctx *ctx,
 
 	if (!aead || !aead_state || !aead->dec_init)
 		return -EOPNOTSUPP;
+
+	if (!aad && aadlen)
+		return -EINVAL;
 
 	return aead->dec_init(aead_state, aad, aadlen);
 }
@@ -317,6 +337,9 @@ LC_INTERFACE_FUNCTION(int, lc_aead_dec_update, struct lc_aead_ctx *ctx,
 	if (!ciphertext)
 		ciphertext = plaintext;
 
+	if (!plaintext && datalen)
+		return -EINVAL;
+
 	return aead->dec_update(aead_state, ciphertext, plaintext, datalen);
 }
 
@@ -334,6 +357,9 @@ LC_INTERFACE_FUNCTION(int, lc_aead_dec_final, struct lc_aead_ctx *ctx,
 
 	if (!aead || !aead_state || !aead->dec_final)
 		return -EOPNOTSUPP;
+
+	if (!tag && taglen)
+		return -EINVAL;
 
 	return aead->dec_final(aead_state, tag, taglen);
 }

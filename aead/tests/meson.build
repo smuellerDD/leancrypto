@@ -139,6 +139,13 @@ if get_option('aes_gcm').enabled()
 				include_directories: [ include_internal_dirs ],
 				dependencies: leancrypto
 				)
+	aes_gcm_null_tester = executable('aes_gcm_null_tester',
+				[ 'aes_gcm_null_tester.c', internal_src ],
+				include_directories: [ include_internal_dirs ],
+				dependencies: leancrypto
+				)
+	test('AEAD NULL buffer refusal', aes_gcm_null_tester,
+	     suite: regression)
 	test('AEAD AES GCM Common', aes_gcm_tester,
 	     suite: regression)
 	test('AEAD AES GCM C', aes_gcm_tester,

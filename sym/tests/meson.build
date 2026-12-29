@@ -154,6 +154,13 @@ if get_option('aes_cbc').enabled()
 # 							dependency('openssl') ]
 # 					)
 
+	sym_null_tester = executable('sym_null_tester',
+				     [ 'sym_null_tester.c', internal_src ],
+				     include_directories: [ include_internal_dirs ],
+				     dependencies: leancrypto
+				     )
+	test('Symmetric NULL buffer refusal', sym_null_tester,
+	     suite: regression)
 	test('Symmetric AES CBC encryption', aes_cbc_enc_tester,
 	     suite: regression)
 	test('Symmetric AES CBC decryption', aes_cbc_dec_tester,
