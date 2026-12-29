@@ -54,7 +54,7 @@ int lc_kdf_fb_init(struct lc_hmac_ctx *hmac_ctx, const uint8_t *key,
  *
  * @param [in] hmac_ctx Cipher handle for the operation. This call expects
  *			the caller to hand in a HMAC cipher handle that has
- *			been initialized with hkdf_extract.
+ *			been initialized with lc_kdf_fb_init.
  * @param [in] iv Initialization vector which must be exactly as large as the
  *		  message digest of the selected hash.
  * @param [in] ivlen Size of the IV buffer.
@@ -63,6 +63,18 @@ int lc_kdf_fb_init(struct lc_hmac_ctx *hmac_ctx, const uint8_t *key,
  * @param [in] labellen Size of label buffer.
  * @param [out] dst Buffer to store the derived bits in
  * @param [in] dlen Size of the destination buffer.
+ *
+ * Each call is a separate SP800-108 derivation that starts with the counter
+ * at 1: two calls with the same input produce the same output, and a second
+ * call does not continue the output of the first. Request the complete
+ * output in one call.
+ *
+ * When dlen is not a multiple of the HMAC digest size, the call leaves
+ * hmac_ctx in a finalized state. To use hmac_ctx for a further derivation,
+ * the caller must call lc_hmac_reinit(hmac_ctx) first; otherwise the next
+ * call returns output that is not derived according to SP800-108. Callers
+ * that perform only one derivation with the handle do not need to
+ * reinitialize it.
  *
  * @return 0 on success, < 0 on error
  */
