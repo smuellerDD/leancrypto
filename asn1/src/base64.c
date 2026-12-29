@@ -20,6 +20,7 @@
 
 #include "base64.h"
 #include "initialization.h"
+#include "lc_memset_secure.h"
 #include "ret_checkers.h"
 
 static const char encoding_table[] = {
@@ -230,9 +231,10 @@ out:
 	return ret;
 }
 
-static int __base64_decode(const char *idata, size_t ilen, uint8_t *odata,
-			   size_t olen, enum lc_base64_flags flags,
-			   const unsigned char table[])
+static int __base64_decode_nozero(const char *idata, size_t ilen,
+				  uint8_t *odata, size_t olen,
+				  enum lc_base64_flags flags,
+				  const unsigned char table[])
 {
 	size_t dlen, i, j;
 	int ret;
@@ -258,7 +260,9 @@ static int __base64_decode(const char *idata, size_t ilen, uint8_t *odata,
 				if (i >= ilen - 1)
 					return 0;
 
-				if ((idata[i++] != 0x0a) && (idata[i] != 0x0d))
+				/* RFC 7468: a line ends with LF or CR */
+				input = idata[i++];
+				if ((input != 0x0a) && (input != 0x0d))
 					return -EINVAL;
 			}
 			if (blank_chars == 2) {
@@ -354,6 +358,22 @@ static int __base64_decode(const char *idata, size_t ilen, uint8_t *odata,
 	}
 
 out:
+	return ret;
+}
+
+/*
+ * A decoding that fails leaves no decoded data in the output buffer: the
+ * Base64 data may hold a private key (PEM).
+ */
+static int __base64_decode(const char *idata, size_t ilen, uint8_t *odata,
+			   size_t olen, enum lc_base64_flags flags,
+			   const unsigned char table[])
+{
+	int ret = __base64_decode_nozero(idata, ilen, odata, olen, flags,
+					 table);
+
+	if (ret && odata)
+		lc_memset_secure(odata, 0, olen);
 	return ret;
 }
 

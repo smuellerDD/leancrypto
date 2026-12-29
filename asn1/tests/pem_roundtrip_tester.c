@@ -66,6 +66,103 @@ static int pem_roundtrip_one(const uint8_t *in, size_t ilen,
 	return 0;
 }
 
+static int pem_buf_not_zero(const uint8_t *buf, size_t len)
+{
+	size_t i;
+
+	for (i = 0; i < len; i++) {
+		if (buf[i])
+			return 1;
+	}
+	return 0;
+}
+
+/*
+ * A decoding that fails leaves no decoded data in the output buffer: the PEM
+ * object may be a private key. Errors are checked after the Base64 body was
+ * decoded (END label) and within the body (invalid character on line 2).
+ */
+static int pem_decode_error_clears(const uint8_t *in, size_t ilen)
+{
+	char pem[2 * PEM_MAX_LEN + 128];
+	uint8_t out[PEM_MAX_LEN + 3];
+	size_t plen, dlen, i;
+	uint8_t blank_chars;
+	char *end;
+	int ret, fail = 0;
+
+	if (lc_pem_encode_len(ilen, &plen, lc_pem_flag_priv_key) ||
+	    plen > sizeof(pem) ||
+	    lc_pem_encode(in, ilen, pem, plen, lc_pem_flag_priv_key) ||
+	    lc_pem_decode_len(pem, plen, &dlen, &blank_chars,
+			      lc_pem_flag_priv_key))
+		return 1;
+
+	/* Wrong label in the END marker */
+	end = strstr(pem, "-----END PRIVATE KEY");
+	if (!end)
+		return 1;
+	end[strlen("-----END ")] = 'Q';
+	memset(out, 0xa5, sizeof(out));
+	ret = lc_pem_decode(pem, plen, out, dlen, lc_pem_flag_priv_key);
+	if (ret != -EINVAL || pem_buf_not_zero(out, dlen)) {
+		printf("PEM decode with wrong END label: error %d, output %scleared\n",
+		       ret, pem_buf_not_zero(out, dlen) ? "not " : "");
+		fail++;
+	}
+	end[strlen("-----END ")] = 'P';
+
+	/* Invalid Base64 character on the second line of the body */
+	for (i = 0; i < plen && pem[i] != 0x0a; i++)
+		;
+	for (i++; i < plen && pem[i] != 0x0a; i++)
+		;
+	if (i + 5 >= plen)
+		return 1;
+	pem[i + 5] = '*';
+	memset(out, 0xa5, sizeof(out));
+	ret = lc_pem_decode(pem, plen, out, dlen, lc_pem_flag_priv_key);
+	if (ret != -EINVAL || pem_buf_not_zero(out, dlen)) {
+		printf("PEM decode with invalid Base64: error %d, output %scleared\n",
+		       ret, pem_buf_not_zero(out, dlen) ? "not " : "");
+		fail++;
+	}
+
+	return fail;
+}
+
+/* RFC 7468 section 3: a line ends with CR, LF or CR LF */
+static int pem_decode_cr_only(const uint8_t *in, size_t ilen)
+{
+	char pem[2 * PEM_MAX_LEN + 128];
+	uint8_t out[PEM_MAX_LEN + 3];
+	size_t plen, dlen, i;
+	uint8_t blank_chars;
+	int ret;
+
+	if (lc_pem_encode_len(ilen, &plen, lc_pem_flag_priv_key) ||
+	    plen > sizeof(pem) ||
+	    lc_pem_encode(in, ilen, pem, plen, lc_pem_flag_priv_key))
+		return 1;
+	for (i = 0; i < plen; i++) {
+		if (pem[i] == 0x0a)
+			pem[i] = 0x0d;
+	}
+
+	ret = lc_pem_decode_len(pem, plen, &dlen, &blank_chars,
+				lc_pem_flag_priv_key);
+	if (!ret && dlen == ilen)
+		ret = lc_pem_decode(pem, plen, out, dlen,
+				    lc_pem_flag_priv_key);
+	if (ret || dlen != ilen || memcmp(in, out, ilen)) {
+		printf("PEM decode with CR line breaks, length %zu: error %d\n",
+		       ilen, ret);
+		return 1;
+	}
+
+	return 0;
+}
+
 LC_TEST_FUNC(int, main, int argc, char *argv[])
 {
 	static const enum lc_pem_flags flags[] = { lc_pem_flag_certificate,
@@ -92,6 +189,11 @@ LC_TEST_FUNC(int, main, int argc, char *argv[])
 			}
 		}
 	}
+
+	/* Two full lines and a partial third line */
+	fail += pem_decode_error_clears(in, 150);
+	for (i = 1; i <= sizeof(in); i += 47)
+		fail += pem_decode_cr_only(in, i);
 
 	return fail ? 1 : 0;
 }

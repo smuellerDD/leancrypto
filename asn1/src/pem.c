@@ -23,6 +23,7 @@
 #include "base64.h"
 #include "lc_memcmp_secure.h"
 #include "lc_memcpy_secure.h"
+#include "lc_memset_secure.h"
 #include "lc_pem.h"
 #include "ret_checkers.h"
 #include "visibility.h"
@@ -421,7 +422,7 @@ LC_INTERFACE_FUNCTION(int, lc_pem_decode, const char *idata, size_t ilen,
 		      uint8_t *odata, size_t olen, enum lc_pem_flags flags)
 {
 	size_t dlen, envelope_begin_len = 0, envelope_end_len = 0;
-	int ret;
+	int ret, decoded = 0;
 	uint8_t blank_chars;
 
 	if (!ilen)
@@ -472,43 +473,47 @@ LC_INTERFACE_FUNCTION(int, lc_pem_decode, const char *idata, size_t ilen,
 	 * Now Base64-decode all data between current pointer until the start
 	 * of the PEM envelope end
 	 */
+	/*
+	 * From here on the output holds decoded data, which may be a private
+	 * key: an error leaves the output cleared.
+	 */
+	decoded = 1;
 	CKINT(lc_base64_decode(idata, ilen - envelope_end_len, odata, olen,
 			       lc_base64_flag_pem));
 	idata += ilen - envelope_end_len;
 	ilen = envelope_end_len;
 
 	/* Check the possible CR/LF combinations */
-	if (blank_chars == 1 && ((idata[0] != 0x0a) && (idata[0] != 0x0d)))
-		return -EINVAL;
-	if (blank_chars == 2 && ((idata[0] != 0x0d) || (idata[1] != 0x0a))) {
-		/*
-		 * We do not need to recheck (ilen >= envelope_end_len + 1)
-		 * here, because if the caller has a wrong formatted input, the
-		 * lc_memcmp_secure will catch it as the final ilen is too short
-		 * for the different markers and thus the match will error out.
-		 */
-		return -EINVAL;
-	}
+	CKRET(blank_chars == 1 && ((idata[0] != 0x0a) && (idata[0] != 0x0d)),
+	      -EINVAL);
+	/*
+	 * We do not need to recheck (ilen >= envelope_end_len + 1) here,
+	 * because if the caller has a wrong formatted input, the
+	 * lc_memcmp_secure will catch it as the final ilen is too short for
+	 * the different markers and thus the match will error out.
+	 */
+	CKRET(blank_chars == 2 && ((idata[0] != 0x0d) || (idata[1] != 0x0a)),
+	      -EINVAL);
 	ilen -= blank_chars;
 	idata += blank_chars;
 
 	/* Verify end */
-	if (ilen < lc_pem_marker_end_len)
-		return -EINVAL;
-	if (lc_memcmp_secure(idata, lc_pem_marker_end_len, lc_pem_marker_end,
-			     lc_pem_marker_end_len))
-		return -EINVAL;
+	CKRET(ilen < lc_pem_marker_end_len, -EINVAL);
+	CKRET(lc_memcmp_secure(idata, lc_pem_marker_end_len, lc_pem_marker_end,
+			       lc_pem_marker_end_len),
+	      -EINVAL);
 	ilen -= lc_pem_marker_end_len;
 	idata += lc_pem_marker_end_len;
 	CKINT(lc_pem_decode_verify_type(&idata, &ilen, flags));
-	if (ilen < lc_pem_marker_trailer_len)
-		return -EINVAL;
-	if (lc_memcmp_secure(idata, lc_pem_marker_trailer_len,
-			     lc_pem_marker_trailer, lc_pem_marker_trailer_len))
-		return -EINVAL;
+	CKRET(ilen < lc_pem_marker_trailer_len, -EINVAL);
+	CKRET(lc_memcmp_secure(idata, lc_pem_marker_trailer_len,
+			       lc_pem_marker_trailer, lc_pem_marker_trailer_len),
+	      -EINVAL);
 	ilen -= lc_pem_marker_trailer_len;
 	idata += lc_pem_marker_trailer_len;
 
 out:
+	if (ret && decoded)
+		lc_memset_secure(odata, 0, dlen);
 	return ret;
 }
