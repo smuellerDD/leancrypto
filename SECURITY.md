@@ -8,6 +8,26 @@ basis.
 If you detect any new security issues, please file a bug report or send
 a private email to <smueller@chronox.de>.
 
+## 2026-12-28
+
+Reinitialize hash context for every file
+    
+* The hasher apps (sha*sum applications) initialize the hash
+context once per call instead of once per file. When sha256sum,
+sha384sum or sha512sum writes a checksum list for many files in
+one call, the later digests in the list are usually all zeros.
+The -c check of the same tool computes the same zeros, so it
+prints OK for a file on such a line even after that file has
+been replaced.
+
+* Affected version <= 1.9.1
+    
+* Credits: Found by Anthropic using Claude to study the security of
+open-source software, validated by me from Ada Logics.
+Credit goes to Claude and Ada Logics, and reference ANT-2026-WQ1RZS52.
+
+* Fixed by git commit: 2ce2cb05c019f6c0f1432886d55fa0f007dfff61    
+
 ## 2026-08-12
 
 X.509 pathlen enforcer: A pathlen of 0 was treated as no pathlen restriction at all

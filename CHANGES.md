@@ -10,6 +10,7 @@ Changes 1.9.2-prerelease
 * Build system: fix race in generating libleancrypto-fips.so
 * doc directories: all are removed to prevent possible disallowed re-distribution of information
 * Add lc_zeroize to zeroize caller-held sensitive data such as key structures with leancrypto's own secure memset
+* Security fix: fix the hasher apps producing wrong digests
 
 Changes 1.9.1
 * Fixes in small compilation support
