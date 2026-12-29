@@ -101,6 +101,10 @@ out:
 	if (ctx)
 		lc_dilithium_ctx_zero_free(ctx);
 	LC_RELEASE_MEM(ws);
+
+	if (ret == -EOPNOTSUPP)
+		return 77;
+
 	return ret ? 1 : err;
 }
 
@@ -155,6 +159,10 @@ out:
 	if (ctx)
 		lc_sphincs_ctx_zero_free(ctx);
 	LC_RELEASE_MEM(ws);
+
+	if (ret == -EOPNOTSUPP)
+		return 77;
+
 	return ret ? 1 : err;
 }
 
