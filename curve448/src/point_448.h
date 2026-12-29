@@ -282,6 +282,9 @@ void curve448_point_mul_by_ratio_and_encode_like_eddsa(
  *
  * @param [in] enc The encoded point.
  * @param [out] p The point.
+ *
+ * @return 0 if the point was decoded, -EBADMSG if the encoding is not
+ *	   canonical or not on the curve (RFC 8032 section 5.2.3).
  */
 int curve448_point_decode_like_eddsa_and_mul_by_ratio(
 	curve448_point_t p, const uint8_t enc[LC_ED448_PUBLICKEYBYTES]);

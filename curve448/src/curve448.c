@@ -323,7 +323,13 @@ int curve448_point_decode_like_eddsa_and_mul_by_ratio(
 
 	mask_t low = ~word_is_zero(enc2[LC_ED448_SECRETKEYBYTES - 1] & 0x80);
 
-	mask_t succ = gf_deserialize(p->y, enc2, 0, 0);
+	/*
+	 * RFC 8032 section 5.2.3 steps 1 and 2: y is the low 455 bits and
+	 * y < p < 2^448, so the bits 448 to 454 are zero, and y < p.
+	 */
+	mask_t succ = word_is_zero(enc2[LC_ED448_SECRETKEYBYTES - 1] & 0x7f);
+
+	succ &= gf_deserialize(p->y, enc2, 1, 0);
 
 	gf_sqr(p->x, p->y);
 	gf_sub(p->z, ONE, p->x); /* num = 1-y^2 */
@@ -331,10 +337,19 @@ int curve448_point_decode_like_eddsa_and_mul_by_ratio(
 	gf_sub(p->t, ONE, p->t); /* denom = 1-dy^2 or 1-d + dy^2 */
 
 	gf_mul(p->x, p->z, p->t);
-	succ &= gf_isr(p->t, p->x); /* 1/sqrt(num * denom) */
+	/*
+	 * RFC 8032 section 5.2.3 step 3: num = 0 gives x = 0 (y = 1 or -1),
+	 * a point on the curve. gf_isr reports a square root only for a
+	 * non-zero square; isr(0) = 0 yields x = 0 below.
+	 */
+	succ &= gf_eq(p->x, ZERO) | gf_isr(p->t, p->x); /* 1/sqrt(num * denom) */
 
 	gf_mul(p->x, p->t, p->z); /* sqrt(num / denom) */
 	gf_cond_neg(p->x, gf_lobit(p->x) ^ low);
+
+	/* RFC 8032 section 5.2.3 step 4: if x = 0 and x_0 = 1, decoding fails */
+	succ &= ~(gf_eq(p->x, ZERO) & low);
+
 	gf_copy(p->z, ONE);
 
 	/* 4-isogeny 2xy/(y^2-ax^2), (y^2+ax^2)/(2-y^2-ax^2) */
@@ -354,10 +369,6 @@ int curve448_point_decode_like_eddsa_and_mul_by_ratio(
 	gf_mul(p->y, p->t, d);
 	gf_mul(p->t, b, d);
 
-	/* If x == 0 and x_0 == 1, decoding fails */
-	succ &= ~word_is_zero(gf_eq(p->x, ZERO) &&
-			      enc2[LC_ED448_SECRETKEYBYTES - 1] >> 7);
-
 	lc_memset_secure(a, 0, sizeof(a));
 	lc_memset_secure(b, 0, sizeof(b));
 	lc_memset_secure(c, 0, sizeof(c));
@@ -365,7 +376,11 @@ int curve448_point_decode_like_eddsa_and_mul_by_ratio(
 
 	lc_memset_secure(enc2, 0, sizeof(enc2));
 
-	return -(int)mask_to_bool(succ);
+	/*
+	 * RFC 8032 section 5.2.7 step 1: a failed decoding makes the
+	 * signature invalid. The encoded points are public data.
+	 */
+	return mask_to_bool(succ) ? 0 : -EBADMSG;
 }
 
 int curve448_point_decode_verify_last_byte(
