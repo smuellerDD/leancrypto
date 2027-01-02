@@ -39,6 +39,8 @@ would need to be provided by the dst length. Therefore, the
 sigver would (in proper usage) always returned a signature
 verification error.
    
+* Affected version <= 1.9.1
+    
 * Credits: Liheng Ji
 
 * Fixed by git commit: f2170cf82560523f097ae5166680475504098e60
@@ -56,6 +58,8 @@ Yet, it is already a misuse of the API to invoke any cipher algorithm
 with input data that is not multiple of the block size of the cipher.
 In any case, the library should catch it to ensure defense-in-depth.
 
+* Affected version <= 1.9.1
+    
 * Credits: Liheng Ji
 
 * Fixed by git commit: f6471023f760267f79bb18305032650de1bd7ddf
