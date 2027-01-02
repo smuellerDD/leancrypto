@@ -36,6 +36,7 @@ struct lc_sym_state {
 	struct aes_v8_block_ctx dec_block_ctx;
 	struct aes_v8_block_ctx tweak_ctx;
 	union lc_xts_tweak tweak;
+	unsigned int iv_set : 1;
 };
 
 #define LC_AES_ARMV8_XTS_BLOCK_SIZE sizeof(struct lc_sym_state)
@@ -69,7 +70,7 @@ static int aes_armce_xts_encrypt_iv(const struct lc_sym_state *ctx,
 static int aes_armce_xts_encrypt(struct lc_sym_state *ctx, const uint8_t *in,
 				 uint8_t *out, size_t len)
 {
-	if (!ctx || !lc_xts_tweak_set(ctx->tweak.b))
+	if (!ctx || !ctx->iv_set)
 		return -EINVAL;
 	return aes_armce_xts_encrypt_iv(ctx, in, out, len, ctx->tweak.b,
 					sizeof(ctx->tweak.b));
@@ -102,7 +103,7 @@ static int aes_armce_xts_decrypt_iv(const struct lc_sym_state *ctx,
 static int aes_armce_xts_decrypt(struct lc_sym_state *ctx, const uint8_t *in,
 				 uint8_t *out, size_t len)
 {
-	if (!ctx || !lc_xts_tweak_set(ctx->tweak.b))
+	if (!ctx || !ctx->iv_set)
 		return -EINVAL;
 	return aes_armce_xts_decrypt_iv(ctx, in, out, len, ctx->tweak.b,
 					sizeof(ctx->tweak.b));
@@ -135,6 +136,7 @@ static int aes_armce_xts_setkey(struct lc_sym_state *ctx, const uint8_t *key,
 
 	/* A new key needs a new tweak value */
 	lc_memset_secure(ctx->tweak.b, 0, sizeof(ctx->tweak.b));
+	ctx->iv_set = 0;
 
 	one_keylen = keylen >> 1;
 
@@ -196,6 +198,8 @@ static int aes_armce_xts_setiv(struct lc_sym_state *ctx, const uint8_t *iv,
 	LC_NEON_ENABLE;
 	aes_v8_encrypt(ctx->tweak.b, ctx->tweak.b, &ctx->tweak_ctx);
 	LC_NEON_DISABLE;
+
+	ctx->iv_set = 1;
 
 	return 0;
 }

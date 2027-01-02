@@ -736,7 +736,13 @@ if (host_machine.system() != 'windows' and
 
 	endif
 
-	if get_option('pkcs8_generator').enabled()
+	# Disable the tests for side channels checks, because bash and OpenSSL
+	# in some builds do not properly clean up after themselves which trips
+	# valgrind. The lc_x509_generator and lc_pkcs7_generator applications
+	# are tested with Timecop in other calls which implies that no test hole
+	# exists.
+	if (get_option('pkcs8_generator').enabled() and
+	    get_option('timecop').disabled())
 		test('X.509/PKCS8 keygen/siggen/sigver LC - OpenSSL Interop ML-DSA87',
 		     siggen_test_script,
 		     args: [ 'ML-DSA87',

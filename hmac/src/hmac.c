@@ -257,7 +257,17 @@ LC_INTERFACE_FUNCTION(void, lc_hmac_update, struct lc_hmac_ctx *hmac_ctx,
  */
 static int lc_hmac_has_key(const struct lc_hmac_key *key)
 {
-	return key && (key->k_ipad[0] | key->k_opad[0]);
+	uint8_t key_present;
+
+	/*
+	 * Timecop: The reading out of the setting of the first byte of the key
+	 * is not considered sensitive.
+	 */
+	unpoison(key, sizeof(*key));
+	key_present = !!(key->k_ipad[0] | key->k_opad[0]);
+	poison(key, sizeof(*key));
+
+	return key_present;
 }
 
 /*
@@ -267,40 +277,39 @@ static int lc_hmac_has_key(const struct lc_hmac_key *key)
  */
 int lc_hmac_final_internal(struct lc_hmac_ctx *hmac_ctx, uint8_t *mac)
 {
-	struct lc_hash_ctx *hash_ctx;
+	struct lc_hash_ctx *hash_ctx = NULL;
 	const struct lc_hmac_key *key;
 	const uint8_t *k_opad;
-	int ret;
+	int ret = 0;
 
-	if (!hmac_ctx)
-		return -EINVAL;
+	CKNULL(hmac_ctx, -EINVAL);
 
 	hash_ctx = &hmac_ctx->hash_ctx;
 	key = hmac_ctx->key;
 
+	CKNULL(key, -EINVAL);
+
 	/* No MAC without a key */
-	if (!lc_hmac_has_key(key)) {
-		lc_hash_zero(hash_ctx);
-		memset(mac, 0, lc_hash_digestsize(hash_ctx));
-		return -EINVAL;
-	}
+	CKRET(!lc_hmac_has_key(key), -EINVAL);
+
 	k_opad = key->k_opad;
 
 	lc_hash_final(hash_ctx, mac);
 
-	ret = lc_hash_init(hash_ctx);
-	if (ret) {
-		memset(mac, 0, lc_hash_digestsize(hash_ctx));
-		return ret;
-	}
+	CKINT(lc_hash_init(hash_ctx));
 	lc_hash_update(hash_ctx, k_opad, lc_hash_blocksize(hash_ctx));
 	lc_hash_update(hash_ctx, mac, lc_hash_digestsize(hash_ctx));
 	lc_hash_final(hash_ctx, mac);
 
+out:
+	lc_hash_zero(hash_ctx);
+
+	if (ret)
+		memset(mac, 0, lc_hash_digestsize(hash_ctx));
+
 	/* Timecop: mac is not sensitive regarding side-channels. */
 	unpoison(mac, lc_hash_digestsize(hash_ctx));
-
-	return 0;
+	return ret;
 }
 
 LC_INTERFACE_FUNCTION(void, lc_hmac_final, struct lc_hmac_ctx *hmac_ctx,

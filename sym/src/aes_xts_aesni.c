@@ -27,6 +27,7 @@
 #include "lc_sym.h"
 #include "mode_xts.h"
 #include "ret_checkers.h"
+#include "sidechannel_resistance.h"
 #include "timecop.h"
 #include "visibility.h"
 #include "xor.h"
@@ -36,6 +37,7 @@ struct lc_sym_state {
 	struct aes_aesni_block_ctx dec_block_ctx;
 	struct aes_aesni_block_ctx tweak_ctx;
 	uint8_t iv[AES_BLOCKLEN];
+	unsigned int iv_set : 1;
 };
 
 #define LC_AES_AESNI_XTS_BLOCK_SIZE sizeof(struct lc_sym_state)
@@ -50,7 +52,8 @@ static int aes_aesni_xts_encrypt_iv(const struct lc_sym_state *ctx,
 		return -EINVAL;
 
 	/* We must have 128 bits input data or more */
-	if (len < AES_BLOCKLEN)
+	unpoison(len, sizeof(len));
+	if (len	< AES_BLOCKLEN)
 		return -EINVAL;
 
 	LC_FPU_ENABLE;
@@ -67,8 +70,9 @@ static int aes_aesni_xts_encrypt_iv(const struct lc_sym_state *ctx,
 static int aes_aesni_xts_encrypt(struct lc_sym_state *ctx, const uint8_t *in,
 				 uint8_t *out, size_t len)
 {
-	if (!ctx || !lc_xts_tweak_set(ctx->iv))
+	if (!ctx || !ctx->iv_set)
 		return -EINVAL;
+
 	return aes_aesni_xts_encrypt_iv(ctx, in, out, len, ctx->iv,
 					sizeof(ctx->iv));
 }
@@ -81,6 +85,7 @@ static int aes_aesni_xts_decrypt_iv(const struct lc_sym_state *ctx,
 		return -EINVAL;
 
 	/* We must have 128 bits input data or more */
+	unpoison(len, sizeof(len));
 	if (len < AES_BLOCKLEN)
 		return -EINVAL;
 
@@ -98,7 +103,7 @@ static int aes_aesni_xts_decrypt_iv(const struct lc_sym_state *ctx,
 static int aes_aesni_xts_decrypt(struct lc_sym_state *ctx, const uint8_t *in,
 				 uint8_t *out, size_t len)
 {
-	if (!ctx || !lc_xts_tweak_set(ctx->iv))
+	if (!ctx || !ctx->iv_set)
 		return -EINVAL;
 	return aes_aesni_xts_decrypt_iv(ctx, in, out, len, ctx->iv,
 					sizeof(ctx->iv));
@@ -131,6 +136,7 @@ static int aes_aesni_xts_setkey(struct lc_sym_state *ctx, const uint8_t *key,
 
 	/* A new key needs a new tweak value */
 	lc_memset_secure(ctx->iv, 0, sizeof(ctx->iv));
+	ctx->iv_set = 0;
 
 	one_keylen = keylen >> 1;
 
@@ -192,6 +198,8 @@ static int aes_aesni_xts_setiv(struct lc_sym_state *ctx, const uint8_t *iv,
 	LC_FPU_ENABLE;
 	aesni_encrypt(ctx->iv, ctx->iv, &ctx->tweak_ctx);
 	LC_FPU_DISABLE;
+
+	ctx->iv_set = 1;
 
 	return 0;
 }

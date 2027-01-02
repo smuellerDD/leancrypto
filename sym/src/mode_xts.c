@@ -296,7 +296,7 @@ static int mode_xts_encrypt_iv(const struct lc_mode_state *ctx,
 static int mode_xts_encrypt(struct lc_mode_state *ctx, const uint8_t *in,
 			    uint8_t *out, size_t len)
 {
-	if (!ctx || !lc_xts_tweak_set(ctx->tweak.b))
+	if (!ctx || !ctx->iv_set)
 		return -EINVAL;
 	return mode_xts_encrypt_iv_internal(ctx, in, out, len, &ctx->tweak);
 }
@@ -430,7 +430,7 @@ static int mode_xts_decrypt_iv(const struct lc_mode_state *ctx,
 static int mode_xts_decrypt(struct lc_mode_state *ctx, const uint8_t *in,
 			    uint8_t *out, size_t len)
 {
-	if (!ctx || !lc_xts_tweak_set(ctx->tweak.b))
+	if (!ctx || !ctx->iv_set)
 		return -EINVAL;
 	return mode_xts_decrypt_iv_internal(ctx, in, out, len, &ctx->tweak);
 }
@@ -475,6 +475,7 @@ static int mode_xts_setkey(struct lc_mode_state *ctx, const uint8_t *key,
 
 	/* A new key needs a new tweak value */
 	lc_memset_secure(ctx->tweak.b, 0, sizeof(ctx->tweak.b));
+	ctx->iv_set = 0;
 
 	/* Ensure that key is not an odd number of bytes */
 	CKRET((keylen & 1), -EINVAL);
@@ -560,8 +561,13 @@ static int mode_xts_setiv(struct lc_mode_state *ctx, const uint8_t *iv,
 		return ret;
 
 	memcpy(ctx->tweak.b, iv, AES_BLOCKLEN);
-	return wrapped_cipher->encrypt(ctx->tweak_cipher_ctx, ctx->tweak.b,
-				       ctx->tweak.b, AES_BLOCKLEN);
+	CKINT(wrapped_cipher->encrypt(ctx->tweak_cipher_ctx, ctx->tweak.b,
+				      ctx->tweak.b, AES_BLOCKLEN));
+
+	ctx->iv_set = 1;
+
+out:
+	return ret;
 }
 
 static int mode_xts_getiv(const struct lc_mode_state *ctx, uint8_t *iv,
